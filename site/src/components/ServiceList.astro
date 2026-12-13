@@ -1,0 +1,73 @@
+---
+import type { Service } from "../data/services";
+
+interface Props {
+  services: Service[];
+}
+const { services } = Astro.props;
+---
+
+<ul class="services" role="list">
+  {
+    services.map((s) => (
+      <li class="service">
+        <div>
+          <h3 class="service__name">{s.name}</h3>
+          <p class="service__desc muted">{s.description}</p>
+        </div>
+        <div class="service__meta">
+          <span class="service__duration">{s.durationMin} דקות</span>
+          {s.price !== null && <span class="service__price">₪{s.price}</span>}
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .services {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+  }
+  .service {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .service__name {
+    font-size: 1.15rem;
+    margin: 0;
+  }
+  .service__desc {
+    margin: 2px 0 0;
+    font-size: 0.95rem;
+  }
+  .service__meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    gap: 2px;
+  }
+  .service__duration {
+    color: var(--accent);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .service__price {
+    font-weight: 700;
+  }
+  @media (min-width: 768px) {
+    .services {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+</style>

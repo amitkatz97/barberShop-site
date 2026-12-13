@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="מקום שמור למפה">
+  <defs>
+    <linearGradient id="g" x1="0.0%" y1="50.0%" x2="100.0%" y2="50.0%">
+      <stop offset="0" stop-color="#17191c"/>
+      <stop offset="1" stop-color="#1f2226"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="70%" cy="30%" r="60%">
+      <stop offset="0" stop-color="#d4a24c" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#d4a24c" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#g)"/>
+  <rect width="800" height="500" fill="url(#glow)"/>
+  <g stroke="#ffffff" opacity="0.08" stroke-width="10" fill="none">
+        <path d="M0 140 C200 120 300 260 800 220"/><path d="M0 380 C260 330 520 420 800 360"/>
+        <path d="M260 0 C280 160 220 320 300 500"/><path d="M560 0 C520 200 600 300 540 500"/></g>
+      <g transform="translate(400 230)"><path d="M0 50 C-40 0 -44 -20 -44 -34 A44 44 0 0 1 44 -34 C44 -20 40 0 0 50 Z" fill="#d4a24c"/>
+      <circle cx="0" cy="-34" r="15" fill="#17191c"/></g>
+</svg>

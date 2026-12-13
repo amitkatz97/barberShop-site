@@ -1,0 +1,17 @@
+---
+/** עמוד שמור למפת העמודים. יוחלף בפיתוח הפיצ'ר המתאים. */
+interface Props {
+  heading: string;
+  feature: string;
+}
+const { heading, feature } = Astro.props;
+---
+
+<section class="container placeholder-page">
+  <h1>{heading}</h1>
+  <slot />
+  <div class="placeholder-note">
+    <p class="muted">העמוד הזה עוד בבנייה ({feature}).</p>
+    <a class="btn btn--ghost btn--small" href="/">חזרה לדף הבית</a>
+  </div>
+</section>

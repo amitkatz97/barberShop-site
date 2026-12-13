@@ -1,0 +1,37 @@
+---
+import { images } from "../config/images";
+---
+
+<ul class="gallery" role="list">
+  {
+    images.gallery.map((img) => (
+      <li>
+        <img src={img.src} alt={img.alt} width={img.width} height={img.height} loading="lazy" decoding="async" />
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .gallery {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .gallery img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 10px;
+    background: var(--surface-2);
+  }
+  @media (min-width: 768px) {
+    .gallery {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+  }
+</style>

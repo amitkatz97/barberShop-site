@@ -1,0 +1,91 @@
+---
+import { business } from "../config/business";
+---
+
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="brand" href="/" aria-label={`${business.name} – לדף הבית`}>
+      {
+        business.logo ? (
+          <img src={business.logo} alt={business.name} height="40" />
+        ) : (
+          <span class="brand__text">
+            <span class="brand__name">{business.shortName}</span>
+            <span class="brand__sub">עיצוב שיער</span>
+          </span>
+        )
+      }
+    </a>
+    <nav class="site-nav" aria-label="ניווט ראשי">
+      <a class="site-nav__link" href="/my">התור שלי</a>
+      <a class="btn btn--primary btn--small" href="/book">קבע תור</a>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(17, 18, 20, 0.92);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+  }
+  .site-header__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: var(--header-h);
+  }
+  .brand {
+    color: var(--text);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .brand__text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+  }
+  .brand__name {
+    font-weight: 800;
+    font-size: 1.15rem;
+    white-space: nowrap;
+  }
+  .brand__sub {
+    color: var(--accent);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+  .site-nav {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-shrink: 0;
+  }
+  .site-nav__link {
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.95rem;
+    padding: 8px 2px;
+    white-space: nowrap;
+  }
+  .site-nav__link:hover {
+    color: var(--accent-strong);
+  }
+  @media (min-width: 768px) {
+    .brand__name {
+      font-size: 1.35rem;
+    }
+    .site-nav {
+      gap: 24px;
+    }
+  }
+</style>
