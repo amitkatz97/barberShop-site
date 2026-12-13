@@ -4,4 +4,4 @@
 
 - מצב הפרויקט: `STATUS.md`
 - מסמכים: `docs/`
-- קוד האתר: `site/` (ייווצר בשלב הפיתוח)
+- קוד האתר: `site/` (Astro + Cloudflare Workers + D1). הרצה ופריסה: `docs/deployment.md`
