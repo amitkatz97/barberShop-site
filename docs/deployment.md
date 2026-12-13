@@ -1,6 +1,6 @@
 # פריסה – קובי טולדנו עיצוב שיער
 
-נכתב על ידי DevOps. עודכן: 2026-12-13 (שלד, שלב 2).
+נכתב על ידי DevOps. עודכן: 2026-12-13 (ניסיון פריסה ראשון ל-staging).
 
 אין כאן סודות. מפתחות API נשמרים רק כסודות בפלטפורמה של Cloudflare, ולא בקוד, בצ'אט או במסמכים.
 
@@ -9,7 +9,7 @@
 | סביבה | מצב | כתובת |
 |---|---|---|
 | מקומית | עובדת (dev + preview + D1 מקומי) | http://localhost:4321 |
-| staging | **לא נפרסה.** חסר חשבון Cloudflare (ראו "מה צריך מהבעלים") | תהיה `kobi-toledano-site-staging.<subdomain>.workers.dev` |
+| staging | **לא נפרסה. חסום:** לטוקן שקיבלנו אין גישה ל-D1 בחשבון (401). ראו "ניסיון פריסה 2026-12-13" | תהיה `kobi-toledano-site-staging.<subdomain>.workers.dev` |
 | production | לא קיימת. רק אחרי שער 3 ובאישור הבעלים | תיקבע עם הדומיין |
 
 ## הסטאק בפועל (ומה השתנה מול "Pages")
@@ -55,12 +55,34 @@ npm run dev                # http://localhost:4321
 - רק `--mode live` פורס ל-**production**: `kobi-toledano-site` ו-`kobi-toledano-db`.
   כך פריסה שנעשתה בטעות לא נוגעת ב-production. לאוויר עולים רק אחרי שער 3 ובאישור מפורש של הבעלים.
 
-## פריסה ראשונה ל-staging (כשיהיה חשבון)
+## ניסיון פריסה 2026-12-13 (חסום)
+
+חשבון Cloudflare של הבעלים, Account ID `941a786523e4d642ffa94fb3b04f37ad` (לא סודי). הטוקן לא נשמר בשום מקום אצלנו.
+
+| בדיקה | תוצאה |
+|---|---|
+| `GET /user/tokens/verify` | 200, הטוקן פעיל |
+| `GET /accounts/<id>/workers/scripts` | 200, רשימה ריקה (אין עדיין Workers בחשבון) |
+| `GET /accounts/<id>/d1/database` | **401 `[10000] Authentication error`** |
+| `npx cf d1 create --name kobi-toledano-db-staging` | **401 `[10000] Authentication error`** (POST `/accounts/<id>/d1/database`) |
+| `GET /accounts/<id>/workers/subdomain` (האם יש תת-דומיין workers.dev) | **401 `[10000] Authentication error`**, לכן לא ידוע אם תת-הדומיין רשום |
+| `npx cf deploy --mode staging --dry-run` | עובר: הבנייה תקינה, 27 קבצים, 475 KiB (130.87 KiB ב-gzip), bindings: DB, ASSETS, APP_ENV, NOTIFY_MODE |
+
+המשמעות: לטוקן יש גישה ל-Workers Scripts אבל **אין לו בפועל הרשאת D1 על החשבון הזה**. בלי מסד נתונים אין טעם לפרוס, כי ה-Worker מוגדר עם D1 ו-`/api/health` בודק אותו. לא נוצר שום משאב בחשבון.
+
+**מה הבעלים צריך לעשות בדשבורד:**
+1. My Profile > API Tokens > לערוך את הטוקן (Edit). תחת Permissions לוודא שיש שורה `Account` | `D1` | `Edit`, ותחת Account Resources לבחור `Include` את **החשבון הזה** (ולא חשבון אחר). לשמור. אין צורך בהרשאות נוספות.
+2. Workers & Pages > Overview: אם מופיע מסך "Set up your workers.dev subdomain", לבחור שם לתת-הדומיין ולאשר (חינם). אם כבר יש תת-דומיין, אין מה לעשות.
+3. להודיע לנו, ואנחנו נמשיך מהשלב `cf d1 create` למטה.
+
+**הערה טכנית לסשנים של סוכנים:** ה-CLI `cf` משתמש בעותק פנימי של undici ולא מכבד `HTTPS_PROXY` (גם לא עם `NODE_USE_ENV_PROXY=1`), ולכן בסביבה עם פרוקסי הוא נכשל ב-`fetch failed` (ENOTFOUND). פתרון: קובץ preload שמגדיר `setGlobalDispatcher(new EnvHttpProxyAgent())` מחבילת `undici` שב-node_modules, ומעבירים אותו ב-`NODE_OPTIONS=--require <קובץ>`. במחשב רגיל בלי פרוקסי אין צורך בזה.
+
+## פריסה ראשונה ל-staging (אחרי תיקון ההרשאה)
 
 ```bash
 cd site
 npx cf auth login                     # או משתנה סביבה CLOUDFLARE_API_TOKEN (טוקן עם הרשאות Workers + D1 בלבד)
-npx cf d1 create                      # יוצרים DB בשם kobi-toledano-db-staging. הפלט מחזיר ID
+npx cf d1 create --name kobi-toledano-db-staging   # הפלט מחזיר ID
 # מעדכנים את staging.id ב-site/d1-databases.json ל-ID שהתקבל (לא סוד) ועושים commit
 npm run db:migrate:staging            # יוצר טבלאות ומכניס 4 סוגי תספורת
 npm run deploy:staging                # = cf deploy --mode staging
@@ -68,7 +90,7 @@ curl https://<כתובת workers.dev>/api/health
 ```
 
 אחרי ההכנה הזו, כל פריסה הבאה היא פקודה אחת: `npm run deploy:staging`.
-(את הפרמטרים המדויקים של `cf d1 create` צריך לבדוק עם `npx cf d1 create --help` בזמן ההקמה. לא בדקתי מול חשבון אמיתי.)
+(בלי login: `CLOUDFLARE_API_TOKEN` ו-`CLOUDFLARE_ACCOUNT_ID` כמשתני סביבה. `--name` אומת מול `npx cf d1 create --help`, גרסת cf 1.1.0.)
 
 **פריסה אוטומטית מ-Git:** אחרי שהפריסה הידנית תעבוד, נחבר את הריפו ל-Workers Builds של Cloudflare (ענף `main` פורס ל-staging), או ל-GitHub Action שמריץ `npm test && npm run deploy:staging` עם `CLOUDFLARE_API_TOKEN` כסוד של הריפו. זה לא הוגדר עדיין, כי צריך חשבון.
 
@@ -93,16 +115,20 @@ curl https://<כתובת workers.dev>/api/health
 
 ## עלויות צפויות (לאישור בשער 3)
 
-> **לא אומת מול מקור רשמי.** לסביבה הזו לא הייתה גישה לאתר של Cloudflare. הנתונים כאן מבוססים על המחירון המוכר לי, ולכן הם עלולים להיות לא מעודכנים. צריך לאמת מול המקורות לפני שער 3.
+אומת מול developers.cloudflare.com ב-2026-12-13. מחירי Cloudflare בדולרים.
 
-| שירות | מה הוא נותן | עלות צפויה | מקור לאימות |
+| שירות | מה הוא נותן | עלות | מקור |
 |---|---|---|---|
-| Cloudflare Workers (Free) | אחסון ושרת. קבצים סטטיים ללא הגבלה, ועד כ-100,000 בקשות דינמיות ביום | 0 ₪ | https://developers.cloudflare.com/workers/platform/pricing/ |
-| Cloudflare D1 (Free) | מסד נתונים. עד כ-5GB, כ-5 מיליון שורות נקראות וכ-100 אלף נכתבות ביום | 0 ₪ | https://developers.cloudflare.com/d1/platform/pricing/ |
-| Workers Paid (רק אם נחרוג) | מגבלות גבוהות יותר, ושחזור D1 ל-30 יום במקום 7 | כ-5 דולר לחודש | אותם קישורים |
-| דומיין `.co.il` | כתובת האתר | בערך 50–100 ₪ לשנה, תלוי ברשם | לבדוק ברשם שייבחר (שער 3) |
+| Cloudflare Workers Free | אחסון ושרת. בקשות לקבצים סטטיים: חינם וללא הגבלה. בקשות לקוד (דפים דינמיים, API): 100,000 ביום, 10ms CPU לבקשה | 0 | https://developers.cloudflare.com/workers/platform/pricing/ |
+| Cloudflare D1 Free | מסד נתונים. 5 מיליון שורות נקראות ביום, 100,000 שורות נכתבות ביום, 5GB אחסון כולל (עד 500MB למסד), עד 10 מסדים, שחזור נקודתי (Time Travel) 7 ימים, 50 שאילתות לבקשה | 0 | https://developers.cloudflare.com/d1/platform/pricing/ , https://developers.cloudflare.com/d1/platform/limits/ |
+| Workers Paid (רק אם נחרוג) | 10 מיליון בקשות בחודש (+0.30$ למיליון), 30 מיליון ms CPU (+0.02$ למיליון), D1: 25 מיליארד קריאות ו-50 מיליון כתיבות בחודש, 5GB (+0.75$ ל-GB), Time Travel 30 יום | מינימום 5$ לחודש לחשבון | אותם קישורים |
+| דומיין `.co.il` | כתובת האתר | בערך 50–100 ₪ לשנה, תלוי ברשם (**לא אומת**) | ראו הערה על Cloudflare Registrar למטה |
 | ספק SMS | קוד אימות ואישור תור | לפי הודעה. ייבדק ויוצג לאישור | שער 3 |
 | שירות מייל | גיבוי ההתראות לספר | צפוי חינם במסלול בסיסי. ייבדק | F6 |
+
+מגבלות חינם יומיות מתאפסות ב-00:00 UTC. בחריגה במסלול החינמי, הבקשות נכשלות (לא מחויבים).
+
+**Cloudflare Registrar ו-`.co.il`:** הדף https://developers.cloudflare.com/registrar/top-level-domains/ לא מפרט את הסיומות, ומפנה לרשימה המלאה ב-https://www.cloudflare.com/tld-policies/ , שחסומה מסביבת העבודה שלנו. לכן **לא אומת** אם `.co.il` נתמך. לבדוק בשער 3 (בדף הזה, או בחיפוש דומיין בדשבורד). אם לא נתמך, רושמים אצל רשם ישראלי מוסמך ומפנים את ה-DNS ל-Cloudflare.
 
 לאתר בגודל הזה המסלול החינמי של Cloudflare צפוי להספיק.
 
@@ -110,11 +136,13 @@ curl https://<כתובת workers.dev>/api/health
 
 1. **חשבון Cloudflare בשם הלקוח** (עדיף). פותחים בחינם ב-dash.cloudflare.com עם מייל של העסק, ומוסיפים את הסוכנות כחבר בחשבון (Members). אפשרות אחרת היא חשבון של הסוכנות, ואז מעבירים בעלות לפני העלייה לאוויר.
 2. מהחשבון: **API Token** עם הרשאות Workers Scripts:Edit ו-D1:Edit בלבד. את הטוקן לא שולחים בצ'אט. הוא נכנס ישירות כסוד ב-CI, או ש-devops מתחבר עם `cf auth login`.
-3. אין עלות ואין צורך בכרטיס אשראי במסלול החינמי (לאמת בפתיחת החשבון).
+3. אין עלות במסלול החינמי.
+
+**סטטוס 2026-12-13:** סעיפים 1–2 בוצעו חלקית. יש גישה לחשבון וטוקן פעיל, אבל הרשאת D1 לא עובדת. ראו "ניסיון פריסה 2026-12-13".
 
 ## גיבוי וניטור (מתוכנן)
 
-- **גיבוי:** D1 Time Travel מאפשר שחזור לכל נקודה ב-7 הימים האחרונים במסלול החינמי (לאמת). בנוסף, לפני העלייה לאוויר: ייצוא יומי (`d1 export`) מ-cron או מ-GitHub Action לאחסון נפרד, ובדיקת שחזור אחת.
+- **גיבוי:** D1 Time Travel מאפשר שחזור לכל נקודה ב-7 הימים האחרונים במסלול החינמי (30 יום ב-Paid; אומת, ראו d1/platform/limits). בנוסף, לפני העלייה לאוויר: ייצוא יומי (`d1 export`) מ-cron או מ-GitHub Action לאחסון נפרד, ובדיקת שחזור אחת.
 - **ניטור:** בדיקת זמינות על `/api/health` (למשל Cloudflare Health Checks או שירות uptime חינמי), ו-observability מופעל ב-Worker (לוגים).
 
 ## SEO (מצב נוכחי)
