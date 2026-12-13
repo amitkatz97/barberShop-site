@@ -9,7 +9,7 @@
 | סביבה | מצב | כתובת |
 |---|---|---|
 | מקומית | עובדת (dev + preview + D1 מקומי) | http://localhost:4321 |
-| staging | **מסד D1 נוצר ומיגרציות רצו. ה-Worker לא נפרס: 403 בפריסה.** ראו "ניסיון פריסה 2026-12-13" | תהיה `kobi-toledano-site-staging.<subdomain>.workers.dev` |
+| staging | **מסד D1 נוצר ומיגרציות רצו. ה-Worker לא נפרס: העלאת קבצים סטטיים נכשלת (401) בגלל הפרוקסי של סשן הסוכן.** ראו סבב 3 | תהיה `https://kobi-toledano-site-staging.amitkatz97.workers.dev` |
 | production | לא קיימת. רק אחרי שער 3 ובאישור הבעלים | תיקבע עם הדומיין |
 
 ## הסטאק בפועל (ומה השתנה מול "Pages")
@@ -95,6 +95,35 @@ npm run dev                # http://localhost:4321
 1. My Profile > API Tokens > Edit על הטוקן. לוודא שיש שורה `Account` | `Workers Scripts` | `Edit` (לא Read), ושתחת Account Resources נבחר `Include` את החשבון הזה. לשמור.
 2. Workers & Pages > Overview: אם מופיע מסך "Set up your workers.dev subdomain", לבחור שם ולאשר (חינם).
 3. להודיע לנו, ואז מריצים `npm run deploy:staging` (המסד כבר מוכן).
+
+### סבב 3 (Workers Scripts:Edit תוקן, תת-דומיין workers.dev: `amitkatz97`)
+
+הכתובת הצפויה: `https://kobi-toledano-site-staging.amitkatz97.workers.dev`. **עדיין לא נפרס.**
+
+`npm run deploy:staging`: הבנייה עוברת, ואלה הקריאות ל-API:
+
+| קריאה | סטטוס |
+|---|---|
+| `GET .../workers/scripts/kobi-toledano-site-staging/deployments` | 200 |
+| `GET .../workers/services/kobi-toledano-site-staging` | 200 |
+| `GET .../workers/scripts/kobi-toledano-site-staging/secrets` | 404 (תקין, אין סודות) |
+| `POST .../workers/scripts/kobi-toledano-site-staging/assets-upload-session` | 200 |
+| `POST .../workers/assets/upload?base64=true` | **401 Unauthorized**, בכל 16 הניסיונות |
+
+```
+x  Received a malformed response from the API
+┌ APIError
+│ [error] Unauthorized
+│ POST /accounts/<id>/workers/assets/upload?base64=true -> 401 Unauthorized
+│ Cloudflare Ray ID: a69526ebde076089-ORD
+```
+
+**הסיבה:** לפי https://developers.cloudflare.com/workers/static-assets/direct-upload/ , העלאת הקבצים הסטטיים (`/workers/assets/upload`) לא מאומתת עם ה-API Token. היא מאומתת עם JWT זמני, שמתקבל מ-`assets-upload-session` ונשלח בכותרת `Authorization: Bearer <JWT>`. הפרוקסי של סשן הסוכן דורס את הכותרת `Authorization` בכל בקשה ל-api.cloudflare.com ושם בה את ה-API Token, ולכן ה-JWT לא מגיע ל-Cloudflare. זו לא בעיית הרשאות בחשבון ולא בעיה בקוד. במחשב רגיל (`cf auth login` או CI עם טוקן כסוד) זה לא יקרה.
+
+**מה צריך כדי להמשיך (בסביבת הסוכן):**
+1. שהפרוקסי יזריק את הטוקן רק כשהכותרת `Authorization` היא `Bearer proxy-injected` (או כשאין כותרת), ולא ידרוס JWT. לחלופין, להחריג את הנתיב `/client/v4/accounts/*/workers/assets/upload`.
+2. לאפשר ברשת של הסשן את `*.workers.dev` (לפחות `kobi-toledano-site-staging.amitkatz97.workers.dev`). כרגע ה-host חסום (403 בפרוקסי), ולכן גם אחרי פריסה אי אפשר יהיה לבדוק ולצלם את האתר החי.
+אפשרות אחרת: הבעלים או ראש הצוות מריצים `npm run deploy:staging` ממחשב רגיל אחרי `npx cf auth login`.
 
 **הערה טכנית לסשנים של סוכנים:** ה-CLI `cf` משתמש בעותק פנימי של undici ולא מכבד `HTTPS_PROXY` (גם לא עם `NODE_USE_ENV_PROXY=1`), ולכן בסביבה עם פרוקסי הוא נכשל ב-`fetch failed` (ENOTFOUND). פתרון: קובץ preload שמגדיר `setGlobalDispatcher(new EnvHttpProxyAgent())` מחבילת `undici` שב-node_modules, ומעבירים אותו ב-`NODE_OPTIONS=--require <קובץ>`. במחשב רגיל בלי פרוקסי אין צורך בזה.
 
