@@ -1,8 +1,8 @@
 {
-  "$comment": "מזהי מסדי D1 (לא סודיים). ה-ID של staging/production יוחלף במזהה האמיתי אחרי `cf d1 create` (ראו docs/deployment.md). עד אז משמש מזהה מקומי לפיתוח.",
+  "$comment": "מזהי מסדי D1 (לא סודיים). staging: מזהה אמיתי (נוצר 2026-12-13). production: מזהה מקומי זמני עד שער 3.",
   "staging": {
     "name": "kobi-toledano-db-staging",
-    "id": "00000000-0000-4000-8000-000000000001"
+    "id": "7eadc477-ee82-4d86-aaf8-24f3c57d24d1"
   },
   "production": {
     "name": "kobi-toledano-db",

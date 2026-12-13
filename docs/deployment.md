@@ -9,7 +9,7 @@
 | סביבה | מצב | כתובת |
 |---|---|---|
 | מקומית | עובדת (dev + preview + D1 מקומי) | http://localhost:4321 |
-| staging | **לא נפרסה. חסום:** לטוקן שקיבלנו אין גישה ל-D1 בחשבון (401). ראו "ניסיון פריסה 2026-12-13" | תהיה `kobi-toledano-site-staging.<subdomain>.workers.dev` |
+| staging | **מסד D1 נוצר ומיגרציות רצו. ה-Worker לא נפרס: 403 בפריסה.** ראו "ניסיון פריסה 2026-12-13" | תהיה `kobi-toledano-site-staging.<subdomain>.workers.dev` |
 | production | לא קיימת. רק אחרי שער 3 ובאישור הבעלים | תיקבע עם הדומיין |
 
 ## הסטאק בפועל (ומה השתנה מול "Pages")
@@ -19,7 +19,8 @@
   לבעלים זה לא משנה כלום: אותו ספק, אותו מסלול חינמי, כתובת `workers.dev` זמנית במקום `pages.dev`.
 - ההגדרות של Cloudflare נמצאות ב-`site/cloudflare.config.ts`, ולא ב-`wrangler.jsonc`. זה הפורמט החדש שהאדפטר דורש.
   הכלי לפריסה הוא ה-CLI החדש `cf` (חבילת npm `cf`), והוא מותקן כתלות פיתוח בפרויקט.
-- מסד נתונים: D1. המזהים שלו נמצאים ב-`site/d1-databases.json` (הם לא סודיים). כרגע יש שם מזהים מקומיים זמניים.
+- מסד נתונים: D1. המזהים שלו נמצאים ב-`site/d1-databases.json` (הם לא סודיים). staging: מזהה אמיתי. production: מזהה מקומי זמני.
+  הערה: D1 מקומי שמור לפי המזהה, ולכן אחרי שינוי המזהה צריך להריץ שוב `npm run db:migrate:local`.
 - דפים ציבוריים נבנים מראש כקבצים סטטיים. בשרת רצים רק `/my/[code]`, `/admin`, `/api/health` ו-`/sitemap.xml`.
 
 ## הרצה מקומית
@@ -70,10 +71,30 @@ npm run dev                # http://localhost:4321
 
 המשמעות: לטוקן יש גישה ל-Workers Scripts אבל **אין לו בפועל הרשאת D1 על החשבון הזה**. בלי מסד נתונים אין טעם לפרוס, כי ה-Worker מוגדר עם D1 ו-`/api/health` בודק אותו. לא נוצר שום משאב בחשבון.
 
+### סבב 2 (אחרי שהבעלים תיקן את הרשאת D1)
+
+| פעולה | תוצאה |
+|---|---|
+| `npx cf d1 create --name kobi-toledano-db-staging` | **הצליח.** מסד `kobi-toledano-db-staging`, מזהה `7eadc477-ee82-4d86-aaf8-24f3c57d24d1`, אזור ENAM, נוצר 2026-12-13T12:31:47Z. המזהה עודכן ב-`site/d1-databases.json` |
+| `npm run db:migrate:staging` | **הצליח.** `0001_initial_schema.sql` ✅, `0002_seed_services.sql` ✅ |
+| `npm run deploy:staging` | הבנייה עברה. **הפריסה נכשלה** כבר בקריאה הראשונה ל-API, לפני שהועלה קוד |
+
+השגיאה בפריסה:
+
+```
+┌ APIError
+│ [error] No access to the specified resource.
+│ 403 Forbidden
+└
+→ Check your API token permissions
+```
+
+הקריאה שנכשלה: `GET /accounts/<id>/workers/scripts/kobi-toledano-site-staging/deployments` מחזירה 403. גם `GET .../workers/scripts/kobi-toledano-site-staging` וגם `.../settings` מחזירות 403 עם אותה הודעה. לעומת זאת `GET .../workers/scripts` (הרשימה) מחזירה 200. כלומר הטוקן יכול לראות את רשימת ה-Workers, אבל לא לגשת ל-Worker מסוים או לפרוס אותו. ייתכן שזו בעיה בהרשאת Workers Scripts, או שהגישה מוגבלת למשאבים מסוימים. בנוסף `GET .../workers/subdomain` עדיין מחזיר 401, ולכן עדיין לא ידוע אם תת-הדומיין של workers.dev רשום.
+
 **מה הבעלים צריך לעשות בדשבורד:**
-1. My Profile > API Tokens > לערוך את הטוקן (Edit). תחת Permissions לוודא שיש שורה `Account` | `D1` | `Edit`, ותחת Account Resources לבחור `Include` את **החשבון הזה** (ולא חשבון אחר). לשמור. אין צורך בהרשאות נוספות.
-2. Workers & Pages > Overview: אם מופיע מסך "Set up your workers.dev subdomain", לבחור שם לתת-הדומיין ולאשר (חינם). אם כבר יש תת-דומיין, אין מה לעשות.
-3. להודיע לנו, ואנחנו נמשיך מהשלב `cf d1 create` למטה.
+1. My Profile > API Tokens > Edit על הטוקן. לוודא שיש שורה `Account` | `Workers Scripts` | `Edit` (לא Read), ושתחת Account Resources נבחר `Include` את החשבון הזה. לשמור.
+2. Workers & Pages > Overview: אם מופיע מסך "Set up your workers.dev subdomain", לבחור שם ולאשר (חינם).
+3. להודיע לנו, ואז מריצים `npm run deploy:staging` (המסד כבר מוכן).
 
 **הערה טכנית לסשנים של סוכנים:** ה-CLI `cf` משתמש בעותק פנימי של undici ולא מכבד `HTTPS_PROXY` (גם לא עם `NODE_USE_ENV_PROXY=1`), ולכן בסביבה עם פרוקסי הוא נכשל ב-`fetch failed` (ENOTFOUND). פתרון: קובץ preload שמגדיר `setGlobalDispatcher(new EnvHttpProxyAgent())` מחבילת `undici` שב-node_modules, ומעבירים אותו ב-`NODE_OPTIONS=--require <קובץ>`. במחשב רגיל בלי פרוקסי אין צורך בזה.
 
@@ -138,7 +159,7 @@ curl https://<כתובת workers.dev>/api/health
 2. מהחשבון: **API Token** עם הרשאות Workers Scripts:Edit ו-D1:Edit בלבד. את הטוקן לא שולחים בצ'אט. הוא נכנס ישירות כסוד ב-CI, או ש-devops מתחבר עם `cf auth login`.
 3. אין עלות במסלול החינמי.
 
-**סטטוס 2026-12-13:** סעיפים 1–2 בוצעו חלקית. יש גישה לחשבון וטוקן פעיל, אבל הרשאת D1 לא עובדת. ראו "ניסיון פריסה 2026-12-13".
+**סטטוס 2026-12-13:** הרשאת D1 תוקנה, והמסד נוצר. הפריסה של ה-Worker נכשלת ב-403. ראו "ניסיון פריסה 2026-12-13", סבב 2.
 
 ## גיבוי וניטור (מתוכנן)
 
