@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "web-agency": {
+      "source": {
+        "source": "github",
+        "repo": "amitkatz97/Agency-team"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "agency@web-agency": true
+  }
+}
