@@ -33,6 +33,6 @@ description: מקים את מבנה הקבצים של לקוח חדש בריפו
 
 **`docs/deployment.md`** – כותרת בלבד: "פריסה – <שם הלקוח>".
 
-**`.claude/settings.json`** – אם לא קיים, העתק אותו מריפו של לקוח קיים. הוא מפעיל את הפלאגין agency.
+**`.claude/agents/` ו-`.claude/skills/`** – העתק אותם מהריפו Agency-team (מ-`plugins/agency/agents/` ומ-`plugins/agency/skills/`), והסר את הקידומת `agency:` משמות הסוכנים וה-skills. אל תגדיר את הפלאגין ב-`.claude/settings.json`: סשן ענן לא מתקין אותו.
 
 3. בצע commit בשם "הקמת פרויקט", ועדכן את הבעלים שהשלב הבא הוא אפיון.
