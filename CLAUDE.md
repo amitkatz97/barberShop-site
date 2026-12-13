@@ -1,6 +1,6 @@
 # אתר מספרה
 
-בתחילת כל סשן, טען את ה-skill `agency:team-lead` ופעל לפיו. אתה ראש הצוות.
+בתחילת כל סשן, טען את ה-skill `team-lead` ופעל לפיו. אתה ראש הצוות.
 
 ## פרטי הפרויקט
 - לקוח: מספרה (שם העסק ייקבע לפי docs/questions-for-owner.md)
@@ -8,3 +8,5 @@
 - סטאק: Astro + Cloudflare (Pages/Workers + D1), אלא אם docs/decisions.md אומר אחרת
 - מסמך דרישות (Claude Doc, לעריכה ואישור): https://claude.ai/artifact/XiRzT2EXPwuQtjcTsjUoRq
   אחרי האישור, הגרסה המאושרת נשמרת ב-docs/requirements.md
+
+הסוכנים וה-skills ב-.claude/ הם עותק מהריפו Agency-team. כדי לעדכן אותם, מסנכרנים משם.
