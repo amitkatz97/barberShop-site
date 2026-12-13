@@ -1,6 +1,6 @@
 # פריסה – קובי טולדנו עיצוב שיער
 
-נכתב על ידי DevOps. עודכן: 2026-12-13 (ניסיון פריסה ראשון ל-staging).
+נכתב על ידי DevOps. עודכן: 2026-12-13 (פריסת staging דרך GitHub Actions).
 
 אין כאן סודות. מפתחות API נשמרים רק כסודות בפלטפורמה של Cloudflare, ולא בקוד, בצ'אט או במסמכים.
 
@@ -9,7 +9,7 @@
 | סביבה | מצב | כתובת |
 |---|---|---|
 | מקומית | עובדת (dev + preview + D1 מקומי) | http://localhost:4321 |
-| staging | **מסד D1 נוצר ומיגרציות רצו. ה-Worker לא נפרס: העלאת קבצים סטטיים נכשלת (401) בגלל הפרוקסי של סשן הסוכן.** ראו סבב 3 | תהיה `https://kobi-toledano-site-staging.amitkatz97.workers.dev` |
+| staging | מסד D1 נוצר והמיגרציות רצו. **ה-Worker ייפרס דרך GitHub Actions** (ראו "פריסת staging דרך GitHub Actions"). עדיין לא נפרס: ממתין לסוד בריפו | תהיה `https://kobi-toledano-site-staging.amitkatz97.workers.dev` |
 | production | לא קיימת. רק אחרי שער 3 ובאישור הבעלים | תיקבע עם הדומיין |
 
 ## הסטאק בפועל (ומה השתנה מול "Pages")
@@ -142,7 +142,20 @@ curl https://<כתובת workers.dev>/api/health
 אחרי ההכנה הזו, כל פריסה הבאה היא פקודה אחת: `npm run deploy:staging`.
 (בלי login: `CLOUDFLARE_API_TOKEN` ו-`CLOUDFLARE_ACCOUNT_ID` כמשתני סביבה. `--name` אומת מול `npx cf d1 create --help`, גרסת cf 1.1.0.)
 
-**פריסה אוטומטית מ-Git:** אחרי שהפריסה הידנית תעבוד, נחבר את הריפו ל-Workers Builds של Cloudflare (ענף `main` פורס ל-staging), או ל-GitHub Action שמריץ `npm test && npm run deploy:staging` עם `CLOUDFLARE_API_TOKEN` כסוד של הריפו. זה לא הוגדר עדיין, כי צריך חשבון.
+## פריסת staging דרך GitHub Actions
+
+מסשן הסוכן אי אפשר לפרוס: הפרוקסי דורס את ה-JWT של העלאת הקבצים (ראו סבב 3), ואת הפרוקסי אי אפשר לשנות. לכן staging נפרס מ-GitHub Actions.
+
+- **הקובץ:** `.github/workflows/deploy-staging.yml`.
+- **מתי רץ:** ידנית (Actions > Deploy staging > Run workflow), ובכל push לענפים `main` או `claude/quirky-ramanujan-6qscb9` שמשנה קבצים ב-`site/**` או את קובץ ה-workflow עצמו.
+- **מה הוא מריץ:** checkout, Node 22 (כנדרש ב-`engines` של `site/package.json`), `npm ci`, `npm test` (build ו-vitest), ואז `npm run deploy:staging`. הפריסה תמיד ל-staging. production לא נפרס מכאן.
+- **פרטי החשבון:** `CLOUDFLARE_ACCOUNT_ID` כתוב בקובץ, כי הוא לא סודי. `CLOUDFLARE_API_TOKEN` נלקח מסוד של הריפו. ה-CLI `cf` קורא את שני המשתנים מהסביבה ורץ בלי אינטראקציה (נבדק בקוד של cf 1.1.0).
+- **בטיחות:** `concurrency: deploy-staging` מונע שתי פריסות במקביל. ההרשאות של ה-workflow הן `contents: read` בלבד.
+- **מיגרציות D1 לא רצות ב-CI** בשלב הזה, כי המסד של staging כבר מעודכן. כשנוספת מיגרציה מריצים `npm run db:migrate:staging` ידנית, לפני הפריסה ובאופן תואם לאחור.
+
+**צעד חד-פעמי לבעלים:** ב-GitHub, בריפו: Settings > Secrets and variables > Actions > New repository secret. השם הוא `CLOUDFLARE_API_TOKEN`, והערך הוא טוקן Cloudflare עם אותן הרשאות של הטוקן הנוכחי (Workers Scripts:Edit, D1:Edit, וקריאת חשבון כפי שכבר הוגדר). את הטוקן מדביקים ישירות ב-GitHub, לא בצ'אט ולא במסמכים. אחר כך מריצים את ה-workflow ידנית או עושים push.
+
+**בדיקה אחרי פריסה:** הכתובת `https://kobi-toledano-site-staging.amitkatz97.workers.dev` מותרת עכשיו ברשת של סשן הסוכן. אחרי כל פריסה בודקים מהסשן: דף הבית, `/api/health`, robots.txt ו-noindex, ומצלמים מסך.
 
 **חזרה אחורה:** כל פריסה יוצרת גרסה של ה-Worker. אפשר לחזור לגרסה קודמת מהדשבורד (Workers > Deployments) או דרך ה-CLI (`npx cf cli search "rollback worker deployment"`). מיגרציות D1 לא מתבטלות בחזרה כזו, ולכן כל מיגרציה צריכה להיות תואמת לאחור.
 
