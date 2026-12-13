@@ -1,0 +1,105 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Hero from "../components/Hero.astro";
+import ServiceList from "../components/ServiceList.astro";
+import Gallery from "../components/Gallery.astro";
+import Contact from "../components/Contact.astro";
+import { business, aboutText, toInternational } from "../config/business";
+import { activeServices } from "../data/services";
+import { images } from "../config/images";
+
+const list = activeServices();
+
+// נתוני Schema לעסק מקומי (SEO). טלפון נכנס רק כשיש מספר.
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "HairSalon",
+  name: business.name,
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: business.address.street,
+    addressLocality: business.address.city,
+    addressCountry: business.address.country,
+  },
+  ...(business.phone ? { telephone: `+${toInternational(business.phone)}` } : {}),
+  ...(Astro.site ? { url: Astro.site.href } : {}),
+};
+---
+
+<BaseLayout>
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(schema)} />
+
+  <Hero />
+
+  <section id="services" class="section" aria-labelledby="services-title">
+    <div class="container">
+      <p class="eyebrow">מה עושים</p>
+      <h2 id="services-title">סוגי תספורת</h2>
+      <ServiceList services={list} />
+      <p class="services-cta">
+        <a class="btn btn--primary" href="/book">קבע תור</a>
+      </p>
+    </div>
+  </section>
+
+  <section id="gallery" class="section section--alt" aria-labelledby="gallery-title">
+    <div class="container">
+      <p class="eyebrow">עבודות</p>
+      <h2 id="gallery-title">גלריה</h2>
+      <Gallery />
+    </div>
+  </section>
+
+  <section id="about" class="section" aria-labelledby="about-title">
+    <div class="container about">
+      <div>
+        <p class="eyebrow">על המספרה</p>
+        <h2 id="about-title">{business.shortName}</h2>
+        {aboutText.map((p) => <p>{p}</p>)}
+      </div>
+      <img
+        class="about__img"
+        src={images.about.src}
+        alt={images.about.alt}
+        width={images.about.width}
+        height={images.about.height}
+        loading="lazy"
+        decoding="async"
+      />
+    </div>
+  </section>
+
+  <section id="contact" class="section section--alt" aria-labelledby="contact-title">
+    <div class="container">
+      <p class="eyebrow">איך מגיעים</p>
+      <h2 id="contact-title">כתובת ויצירת קשר</h2>
+      <Contact />
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .services-cta {
+    margin-top: 24px;
+  }
+  .about {
+    display: grid;
+    gap: 24px;
+    align-items: center;
+  }
+  .about p {
+    font-size: 1.05rem;
+    max-width: 55ch;
+  }
+  .about__img {
+    border-radius: var(--radius);
+    max-height: 420px;
+    width: 100%;
+    object-fit: cover;
+  }
+  @media (min-width: 900px) {
+    .about {
+      grid-template-columns: 1.2fr 1fr;
+    }
+  }
+</style>

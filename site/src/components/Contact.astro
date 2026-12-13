@@ -1,0 +1,84 @@
+---
+import { business, fullAddress, mapsUrl, contactLinks, hoursPlaceholder } from "../config/business";
+import { images } from "../config/images";
+const contact = contactLinks();
+---
+
+<div class="contact">
+  <div class="contact__details">
+    <h3>כתובת</h3>
+    <address class="contact__address">{fullAddress}</address>
+    <a class="contact__maplink" href={mapsUrl} target="_blank" rel="noopener">פתח בגוגל מפות<span class="visually-hidden"> (נפתח בחלון חדש)</span></a>
+
+    <h3>טלפון</h3>
+    <p class="contact__phone">
+      {contact.hasPhone ? <a href={contact.tel!}>{contact.display}</a> : <span class="muted">{contact.display}</span>}
+    </p>
+    <div class="contact__buttons">
+      {
+        contact.hasPhone ? (
+          <>
+            <a class="btn btn--ghost" href={contact.tel!}>חיוג</a>
+            <a class="btn btn--ghost" href={contact.whatsapp!} target="_blank" rel="noopener">וואטסאפ</a>
+          </>
+        ) : (
+          <>
+            <button class="btn" type="button" disabled>חיוג</button>
+            <button class="btn" type="button" disabled>וואטסאפ</button>
+          </>
+        )
+      }
+    </div>
+
+    <h3>שעות פתיחה</h3>
+    <p class="muted">{hoursPlaceholder}</p>
+  </div>
+
+  <div class="contact__map">
+    <!-- מקום שמור למפה. מפה אמיתית תוטמע בהמשך (F1) בלי עוגיות צד שלישי לפני הסכמה. -->
+    <a href={mapsUrl} target="_blank" rel="noopener" aria-label={`${business.name} במפה – ${fullAddress} (נפתח בחלון חדש)`}>
+      <img src={images.map.src} alt={images.map.alt} width={images.map.width} height={images.map.height} loading="lazy" decoding="async" />
+    </a>
+  </div>
+</div>
+
+<style>
+  .contact {
+    display: grid;
+    gap: 24px;
+  }
+  .contact h3 {
+    font-size: 1.05rem;
+    color: var(--accent);
+    margin: 20px 0 6px;
+  }
+  .contact h3:first-child {
+    margin-top: 0;
+  }
+  .contact__address {
+    font-style: normal;
+    font-size: 1.15rem;
+  }
+  .contact__phone {
+    margin: 0 0 10px;
+    font-size: 1.1rem;
+  }
+  .contact__buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .contact__map img {
+    border-radius: var(--radius);
+    width: 100%;
+    aspect-ratio: 8 / 5;
+    object-fit: cover;
+    border: 1px solid var(--border);
+  }
+  @media (min-width: 900px) {
+    .contact {
+      grid-template-columns: 1fr 1.3fr;
+      align-items: start;
+    }
+  }
+</style>

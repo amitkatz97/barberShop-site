@@ -1,0 +1,16 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import PlaceholderPage from "../../components/PlaceholderPage.astro";
+
+// עמוד עם מידע אישי: מרונדר בשרת בכל בקשה ולא נשמר במטמון.
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+---
+
+<BaseLayout title="ניהול התור" noindex>
+  <PlaceholderPage heading="ניהול התור" feature="F10">
+    <p>כאן יוצגו פרטי התור, עם "שנה תור" ו"בטל תור".</p>
+  </PlaceholderPage>
+</BaseLayout>

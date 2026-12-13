@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000" role="img" aria-label="תמונה זמנית">
+  <defs>
+    <linearGradient id="g" x1="32.9%" y1="3.0%" x2="67.1%" y2="97.0%">
+      <stop offset="0" stop-color="#1d1a16"/>
+      <stop offset="1" stop-color="#121315"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="70%" cy="30%" r="60%">
+      <stop offset="0" stop-color="#d4a24c" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#d4a24c" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#g)"/>
+  <rect width="800" height="1000" fill="url(#glow)"/>
+  <rect x="120" y="140" width="560" height="720" rx="280" fill="none" stroke="#d4a24c" stroke-width="2" opacity="0.3"/>
+      
+  <g transform="translate(400 480) scale(2)" fill="none" stroke="#d4a24c" stroke-width="6" stroke-linecap="round" opacity="0.9">
+    <circle cx="-26" cy="46" r="16"/>
+    <circle cx="26" cy="46" r="16"/>
+    <path d="M-16 33 L38 -64"/>
+    <path d="M16 33 L-38 -64"/>
+    <circle cx="0" cy="4" r="3.5" fill="#d4a24c"/>
+  </g><g transform="translate(400 760) scale(1.4) rotate(-18)" fill="none" stroke="#d4a24c" stroke-width="4" stroke-linecap="round" opacity="0.35">
+    <rect x="-62" y="-14" width="124" height="14" rx="5"/><path d="M-55 0 V26"/><path d="M-45 0 V26"/><path d="M-35 0 V26"/><path d="M-25 0 V26"/><path d="M-15 0 V26"/><path d="M-5 0 V26"/><path d="M5 0 V26"/><path d="M15 0 V26"/><path d="M25 0 V26"/><path d="M35 0 V26"/><path d="M45 0 V26"/><path d="M55 0 V26"/></g>
+</svg>

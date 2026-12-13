@@ -1,0 +1,70 @@
+---
+import { business, fullAddress, contactLinks } from "../config/business";
+const contact = contactLinks();
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container site-footer__inner">
+    <div>
+      <p class="site-footer__name">{business.name}</p>
+      <address class="site-footer__address">
+        {fullAddress}
+        <br />
+        {contact.hasPhone ? <a href={contact.tel!}>{contact.display}</a> : <span class="muted">{contact.display}</span>}
+      </address>
+    </div>
+    <nav aria-label="קישורים בתחתית">
+      <ul class="site-footer__links">
+        <li><a href="/book">קבע תור</a></li>
+        <li><a href="/my">התור שלי</a></li>
+        <li><a href="/accessibility">הצהרת נגישות</a></li>
+        <li><a href="/privacy">מדיניות פרטיות</a></li>
+      </ul>
+    </nav>
+  </div>
+  <p class="container site-footer__copy muted">© {year} {business.name}</p>
+</footer>
+
+<style>
+  .site-footer {
+    background: #0c0d0e;
+    border-top: 1px solid var(--border);
+    padding-block: 32px 20px;
+    font-size: 0.95rem;
+  }
+  .site-footer__inner {
+    display: grid;
+    gap: 20px;
+  }
+  .site-footer__name {
+    font-weight: 700;
+    margin: 0 0 4px;
+  }
+  .site-footer__address {
+    font-style: normal;
+  }
+  .site-footer__links {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+  }
+  .site-footer__links a {
+    color: var(--text);
+    display: inline-block;
+    padding-block: 6px;
+  }
+  .site-footer__copy {
+    margin-top: 16px;
+    font-size: 0.85rem;
+  }
+  @media (min-width: 768px) {
+    .site-footer__inner {
+      grid-template-columns: 1fr auto;
+      align-items: start;
+    }
+  }
+</style>
