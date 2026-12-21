@@ -103,10 +103,12 @@ const icsUrl = code ? `/book/calendar.ics?code=${encodeURIComponent(code)}` : nu
               <a class="btn" href={googleUrl} target="_blank" rel="noopener noreferrer">
                 שמור ביומן גוגל<span class="visually-hidden"> (נפתח בחלון חדש)</span>
               </a>
-              <a class="btn btn--ghost" href={icsUrl} download>
+              <a class="btn btn--ghost" href={icsUrl} aria-describedby="ics-help">
                 הורד קובץ יומן <bdi dir="ltr">(iPhone / Outlook)</bdi>
               </a>
             </div>
+            {/* דפדפנים בתוך אפליקציות (אינסטגרם, וואטסאפ) לא תמיד פותחים קובץ יומן */}
+            <p class="field__hint booking-done__ics-help" id="ics-help">לא נפתח? פתח את האתר בספארי או בכרום.</p>
 
             <section class="msg booking-done__link" aria-labelledby="manage-title">
               <span class="msg__icon" aria-hidden="true">i</span>
@@ -189,7 +191,10 @@ const icsUrl = code ? `/book/calendar.ics?code=${encodeURIComponent(code)}` : nu
     font-weight: 600;
   }
   .booking-done__calendar {
-    margin-bottom: var(--sp-6);
+    margin-bottom: var(--sp-2);
+  }
+  .booking-done__ics-help {
+    margin: 0 0 var(--sp-6);
   }
   @media (max-width: 47.99rem) {
     .booking-done__calendar .btn {

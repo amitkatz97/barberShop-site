@@ -1,11 +1,16 @@
 /**
- * F4: ה-SMS ללקוח אחרי קביעת תור. רץ ברקע (ctx.waitUntil), אחרי שהתשובה כבר נשלחה,
+ * F4: ה-SMS ללקוח אחרי קביעת תור, ו-F6: ההתראה לספר. רץ ברקע (ctx.waitUntil), אחרי שהתשובה כבר נשלחה,
  * כך שהוא לא מעכב את מסך האישור. כישלון בשליחה לא משפיע על התור (הוא כבר נשמר) ולא על מה שהלקוח רואה.
  * עד שער 3 הספק מדומה (NOTIFY_MODE=mock): לא יוצא שום דבר החוצה, ההודעה נרשמת ב-notification_outbox.
  */
 import { createNotifier, type NotifyEnv } from "./notify";
 import { confirmationSmsText } from "./booking-submit";
 import { purgeOldRateLimits } from "./rate-limit";
+import { D1OutboxSink } from "./notify/outbox";
+import { newBookingMessage, notifyBarber, type BarberMessage, type BarberNotifyDeps, type BarberNotifyResult, type BookingDetails } from "./notify/barber";
+import { WebPushProvider } from "./push/provider";
+import { vapidFromEnv } from "./push/webpush";
+
 
 export interface ConfirmationJob {
   appointmentId: number;
@@ -41,3 +46,54 @@ export async function sendBookingConfirmation(env: NotifyEnv, job: ConfirmationJ
   }
   return ok;
 }
+
+/* ---------------- F6: התראה לספר ---------------- */
+
+export interface BarberEnv extends NotifyEnv {
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+  NOTIFY_EMAIL?: string;
+}
+
+/** התלויות לשליחה לספר מהסביבה: push אמיתי כשיש מפתחות VAPID, מייל מדומה (עד שער 3). */
+export function barberDeps(env: BarberEnv & { DB: D1Database }, opts: { fetchImpl?: typeof fetch } = {}): BarberNotifyDeps {
+  const vapid = vapidFromEnv(env);
+  const sink = new D1OutboxSink(env.DB);
+  const notifier = createNotifier(env, sink);
+  const emailTo = env.NOTIFY_EMAIL?.trim();
+  return {
+    db: env.DB,
+    push: vapid ? new WebPushProvider(vapid, opts) : null,
+    email: notifier.email,
+    emailTo: emailTo && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTo) ? emailTo : null,
+    sink,
+  };
+}
+
+/** לא זורק אף פעם. בלוג רק סוג ההודעה ומזהה התור – בלי שם וטלפון. */
+export async function sendBarberNotification(
+  env: BarberEnv,
+  msg: BarberMessage,
+  opts: { fetchImpl?: typeof fetch; deps?: BarberNotifyDeps } = {},
+): Promise<BarberNotifyResult | null> {
+  if (!env.DB && !opts.deps) return null;
+  try {
+    return await notifyBarber(opts.deps ?? barberDeps(env as BarberEnv & { DB: D1Database }, opts), msg);
+  } catch (err) {
+    console.warn(`notify: barber notification failed (${msg.kind}, appointment ${msg.appointmentId ?? "-"})`, (err as Error)?.name ?? "");
+    return null;
+  }
+}
+
+/** אחרי קביעת תור (F4 + F6): SMS ללקוח והתראה לספר, במקביל, ברקע. */
+export async function afterBooking(env: BarberEnv, job: ConfirmationJob & Omit<BookingDetails, "appointmentId" | "phone" | "start">): Promise<void> {
+  await Promise.all([
+    sendBookingConfirmation(env, job),
+    sendBarberNotification(
+      env,
+      newBookingMessage({ appointmentId: job.appointmentId, customerName: job.customerName, phone: job.phone, serviceName: job.serviceName, start: job.start }),
+    ),
+  ]);
+}
+

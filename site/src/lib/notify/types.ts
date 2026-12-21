@@ -12,6 +12,10 @@ export interface SendResult {
   /** מזהה ההודעה אצל הספק (או ב-outbox במדומה). */
   id?: string;
   error?: string;
+  /** תשובת HTTP של הספק (push) */
+  status?: number;
+  /** push: המנוי כבר לא קיים (404/410) – למחוק אותו */
+  gone?: boolean;
 }
 
 export interface SmsMessage {
@@ -41,6 +45,8 @@ export interface PushMessage {
   body: string;
   /** לאן ללחוץ בהתראה, למשל /admin. */
   url?: string;
+  /** התראה עם אותו tag מחליפה את הקודמת במקום להצטבר */
+  tag?: string;
 }
 
 export interface PushSubscriptionRecord {
@@ -51,7 +57,8 @@ export interface PushSubscriptionRecord {
 
 export interface PushProvider {
   readonly name: string;
-  send(subscription: PushSubscriptionRecord, message: PushMessage): Promise<SendResult>;
+  /** timeoutMs: זמן מקסימלי לניסיון אחד (F6: התקציב של waitUntil) */
+  send(subscription: PushSubscriptionRecord, message: PushMessage, opts?: { timeoutMs?: number }): Promise<SendResult>;
 }
 
 export interface Notifier {

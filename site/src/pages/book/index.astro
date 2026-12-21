@@ -16,7 +16,7 @@ import StepDetails from "../../components/booking/StepDetails.astro";
 import { getDb } from "../../lib/db";
 import { buildBookingView, loadBookingData, parseBookingQuery, type BookingView } from "../../lib/booking";
 import { parseDetailsForm, submitBooking, type DetailsState } from "../../lib/booking-submit";
-import { sendBookingConfirmation } from "../../lib/booking-notify";
+import { afterBooking } from "../../lib/booking-notify";
 import { bookingEnv } from "../../lib/booking-runtime";
 import { clientIp, isSameOrigin } from "../../lib/admin/auth";
 import {
@@ -76,11 +76,14 @@ if (isPost) {
       // SMS ברקע, אחרי שהתשובה נשלחה (F4: "ההודעה לא מעכבת את מסך האישור").
       // שליחה חוזרת של אותו טופס – אותו תור, בלי SMS נוסף.
       if (!outcome.duplicate) {
-        const task = sendBookingConfirmation(cfg, {
+        // F4: SMS ללקוח; F6: התראה לספר (push, ומייל כגיבוי) – במקביל, אחרי שהתשובה נשלחה
+        const task = afterBooking(cfg, {
           appointmentId: outcome.appointmentId,
           phone: outcome.phone,
           start: outcome.start,
           link: manageUrl(Astro.url.origin, outcome.code),
+          customerName: outcome.name,
+          serviceName: outcome.serviceName,
         });
         const cf = (Astro.locals as { cfContext?: ExecutionContext }).cfContext;
         if (cf) cf.waitUntil(task);

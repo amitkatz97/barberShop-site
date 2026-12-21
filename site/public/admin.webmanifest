@@ -1,0 +1,17 @@
+{
+  "name": "ניהול · קובי טולדנו",
+  "short_name": "ניהול מספרה",
+  "description": "ניהול התורים של קובי טולדנו עיצוב שיער",
+  "lang": "he",
+  "dir": "rtl",
+  "id": "/admin",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#0f0d0b",
+  "theme_color": "#0f0d0b",
+  "icons": [
+    { "src": "/icons/admin-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/admin-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

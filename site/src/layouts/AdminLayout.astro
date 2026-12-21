@@ -1,7 +1,7 @@
 ---
 /**
  * אזור הניהול (design.md 5.4): כותרת אטומה "ניהול · קובי טולדנו" + "יציאה",
- * ניווט תחתון קבוע במובייל (3 לשוניות, 56px), ובדסקטופ – לשוניות מעל התוכן.
+ * ניווט תחתון קבוע במובייל (4 לשוניות, 56px), ובדסקטופ – לשוניות מעל התוכן.
  * עמודים שמשתמשים בזה חייבים prerender = false (הגנת הסשן ב-src/middleware.ts).
  */
 import BaseLayout from "./BaseLayout.astro";
@@ -9,17 +9,27 @@ import BaseLayout from "./BaseLayout.astro";
 interface Props {
   title: string;
   /** הלשונית הפעילה. בלי – אין ניווט (טופס ההתחברות). */
-  tab?: "journal" | "availability" | "services";
+  tab?: "journal" | "availability" | "services" | "notifications";
 }
 const { title, tab } = Astro.props;
 const tabs = [
   { id: "journal", href: "/admin", label: "יומן" },
   { id: "availability", href: "/admin/availability", label: "זמינות" },
   { id: "services", href: "/admin/services", label: "תספורות" },
+  { id: "notifications", href: "/admin/notifications", label: "התראות" },
 ] as const;
 ---
 
 <BaseLayout title={title} noindex header="admin" dock={false} adminLogout={Boolean(tab)}>
+  {/* F6: הוספה למסך הבית (PWA). באייפון התראות עובדות רק מאפליקציה שנוספה למסך הבית (iOS 16.4+). */}
+  <Fragment slot="head">
+    <link rel="manifest" href="/admin.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ניהול מספרה" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  </Fragment>
   <div class:list={["page", tab ? "page--admin" : "page--form", { "has-tabs": tab }]}>
     <div class="page__inner">
       {
