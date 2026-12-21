@@ -1,10 +1,193 @@
 ---
+/**
+ * אישור תור (F4). design.md 5.2: הודעת הצלחה → כרטיס סיכום → קישור אישי והסבר → "לדף הבית".
+ *
+ * מגיעים לכאן רק מה-303 שאחרי שמירת התור (PRG), עם הקוד האישי בכתובת: /book/done?code=<קוד>.
+ * אין בכתובת שם, טלפון או מזהה רץ. בלי הקוד הנכון (128 ביט אקראיים) אי אפשר לראות תור, וניסיונות
+ * עם קוד שגוי מוגבלים ל-20 בדקה מאותה כתובת IP. במסד נשמר רק גיבוב של הקוד.
+ * לא מוצגים שם וטלפון – רק מה שהדרישה מבקשת: תספורת, יום, שעה, כתובת וקישור אישי.
+ * שמירה ביומן (F5) תתווסף כאן.
+ */
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import PlaceholderPage from "../../components/PlaceholderPage.astro";
+import { fullAddress } from "../../config/business";
+import { getDb } from "../../lib/db";
+import { spokenDate } from "../../lib/booking";
+import { bookingEnv } from "../../lib/booking-runtime";
+import { clientIp, retryInText } from "../../lib/admin/auth";
+import { findByManageCode, ipBucket, manageUrl, type ManagedAppointment } from "../../lib/manage-code";
+import { formatLocalTime, localDateOf, WEEKDAY_NAMES, weekdayOf } from "../../lib/time";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+// הקוד האישי בכתובת לא יוצא בכותרת Referer לשום מקום
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+
+const now = new Date();
+const code = Astro.url.searchParams.get("code");
+let appt: ManagedAppointment | null = null;
+let retryAfterSec = 0;
+let failed = false;
+
+try {
+  const lookup = await findByManageCode(
+    getDb(),
+    code,
+    await ipBucket("manage-code", clientIp(Astro.request), bookingEnv().ipSecret),
+    now,
+  );
+  if (lookup.kind === "rate_limited") retryAfterSec = lookup.retryAfterSec;
+  // רק תור פעיל שעוד לא נגמר; אחרת "לא נמצא", בלי לפרט למה
+  else if (lookup.kind === "found" && lookup.appointment.status === "booked" && Date.parse(lookup.appointment.ends_at) > now.getTime())
+    appt = lookup.appointment;
+} catch (err) {
+  console.error("book/done: lookup failed", (err as Error)?.message ?? "unknown error");
+  failed = true;
+}
+
+if (failed) Astro.response.status = 503;
+else if (retryAfterSec) {
+  Astro.response.status = 429;
+  Astro.response.headers.set("Retry-After", String(retryAfterSec));
+} else if (!appt) Astro.response.status = 404;
+
+const start = appt ? new Date(appt.starts_at) : null;
+const date = start ? localDateOf(start) : null;
+const heading = date ? (date === localDateOf(now) ? "נתראה היום!" : `נתראה ביום ${WEEKDAY_NAMES[weekdayOf(date)]}!`) : "התור לא נמצא";
+const link = appt && code ? manageUrl(Astro.url.origin, code) : null;
 ---
 
-<BaseLayout title="התור נקבע" noindex dock={false}>
-  <PlaceholderPage heading="התור נקבע" feature="F4–F5" layout="form">
-    <p>כאן יוצג סיכום התור, שמירה ביומן והקישור האישי לניהול התור.</p>
-  </PlaceholderPage>
+<BaseLayout title={appt ? "התור נקבע" : "התור לא נמצא"} noindex dock={false}>
+  <div class="page page--form booking-done">
+    <div class="page__inner">
+      {
+        appt && start && date && link ? (
+          <>
+            <div class="msg msg--success" role="status">
+              <span class="msg__icon" aria-hidden="true">✓</span>
+              <div class="msg__body">
+                <p class="msg__title">התור נקבע.</p>
+              </div>
+            </div>
+            <h1 tabindex="-1" autofocus>
+              {heading}
+            </h1>
+
+            <dl class="booking__recap">
+              <div>
+                <dt>תספורת</dt>
+                <dd>
+                  {appt.service_name} · {appt.duration_min} דקות
+                </dd>
+              </div>
+              <div>
+                <dt>יום</dt>
+                <dd>{spokenDate(date)}</dd>
+              </div>
+              <div>
+                <dt>שעה</dt>
+                <dd>
+                  <bdi dir="ltr">
+                    {formatLocalTime(start)}–{formatLocalTime(new Date(appt.ends_at))}
+                  </bdi>
+                </dd>
+              </div>
+              <div>
+                <dt>כתובת</dt>
+                <dd>{fullAddress}</dd>
+              </div>
+            </dl>
+
+            <section class="msg booking-done__link" aria-labelledby="manage-title">
+              <span class="msg__icon" aria-hidden="true">i</span>
+              <div class="msg__body">
+                <h2 class="msg__title" id="manage-title">
+                  הקישור האישי לתור שלך
+                </h2>
+                <p class="booking-done__url">
+                  <a href={link} dir="ltr">
+                    {link}
+                  </a>
+                </p>
+                <p>
+                  אפשר לשנות או לבטל את התור עד שעתיים לפני. מהמכשיר הזה תמצא אותו בדף הבית. ממכשיר אחר: דרך הקישור הזה, או
+                  'התור שלי' עם מספר הטלפון וקוד ב-SMS.
+                </p>
+              </div>
+            </section>
+
+            <p>
+              <a class="link-action" href="/">
+                לדף הבית <span aria-hidden="true">←</span>
+              </a>
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 tabindex="-1" autofocus>
+              {failed ? "משהו השתבש" : retryAfterSec ? "יותר מדי ניסיונות" : "התור לא נמצא"}
+            </h1>
+            <div class={`msg${failed || retryAfterSec ? " msg--error" : ""}`} role={failed || retryAfterSec ? "alert" : "status"}>
+              <span class="msg__icon" aria-hidden="true">
+                {failed || retryAfterSec ? "!" : "i"}
+              </span>
+              <div class="msg__body">
+                <p>
+                  {failed
+                    ? "לא הצלחנו לטעון את פרטי התור. אפשר לנסות שוב בעוד רגע."
+                    : retryAfterSec
+                      ? `היו יותר מדי ניסיונות מהחיבור הזה. אפשר לנסות שוב ${retryInText(retryAfterSec)}.`
+                      : "הקישור לא תקין, או שהתור כבר לא פעיל."}
+                </p>
+              </div>
+            </div>
+            <p>
+              <a class="btn" href="/book">
+                קבע תור <span aria-hidden="true">←</span>
+              </a>
+            </p>
+          </>
+        )
+      }
+    </div>
+  </div>
 </BaseLayout>
+
+<style is:global>
+  .booking-done h1:focus {
+    outline: none;
+  }
+  .booking-done .booking__recap {
+    display: grid;
+    gap: var(--sp-3);
+    margin: 0 0 var(--sp-6);
+  }
+  .booking-done .booking__recap > div {
+    padding: var(--sp-4) var(--sp-5);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-field);
+  }
+  .booking-done .booking__recap dt {
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: .18em;
+    color: var(--muted);
+  }
+  .booking-done .booking__recap dd {
+    margin: 0;
+    font-weight: 600;
+  }
+  .booking-done__link h2 {
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+  }
+  .booking-done__url {
+    text-align: left;
+  }
+  .booking-done__url a {
+    overflow-wrap: anywhere;
+    font-weight: 600;
+  }
+</style>

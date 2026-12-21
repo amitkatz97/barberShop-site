@@ -243,21 +243,15 @@ export function buildBookingView(data: BookingData, q: BookingQuery, now: Date):
 
   // שלב 3: נבחרה שעה – בודקים שוב בשרת (F3: "אותם כללים נבדקים גם בצד השרת")
   if (q.time && q.step !== 2) {
-    const back = (err: BookingError) =>
-      ({
+    const r = resolveSlot(input, all, q.day, q.time);
+    if (!r.ok) {
+      return {
         step: "redirect",
         // מחוץ לחלון: לא מחזירים את היום (הוא ממילא לא ברשימה)
-        location: bookingUrl({ service: service.id, day: err === "outside_window" ? null : q.day, err }),
-      }) as const;
-    if (!q.day) return back("not_available");
-    // התווית ייחודית ביום (dedupeLabels), ולכן מזהה משבצת אחת – גם בליל מעבר השעון
-    const slot = all.find((d) => d.date === q.day)?.slots.find((s) => s.label === q.time);
-    const start = slot ? new Date(slot.start) : zonedToUtc(q.day, parseTime(q.time)!);
-    const check = checkBookable(input, start);
-    if (!check.ok) return back(check.reason);
-    if (!slot) return back("not_available");
-    const day = days.find((d) => d.date === q.day)!;
-    return { step: 3, service, day, slot: check.slot };
+        location: bookingUrl({ service: service.id, day: r.reason === "outside_window" ? null : q.day, err: r.reason }),
+      };
+    }
+    return { step: 3, service, day: r.day, slot: r.slot };
   }
 
   // שלב 2
@@ -280,6 +274,27 @@ export function buildBookingView(data: BookingData, q: BookingQuery, now: Date):
   const selectedTime = q.time && selected?.slots.some((s) => s.label === q.time) ? q.time : null;
 
   return { step: 2, service, days, selected, selectedTime, dayNotice, error: q.error };
+}
+
+/**
+ * יום + שעה (כמו בכתובת) → משבצת שאפשר לקבוע עכשיו, או הסיבה שלא. משמש גם את שלב 3 וגם את השמירה (F4).
+ * all = availableDays(input) (מועבר כדי לא לחשב פעמיים).
+ */
+export function resolveSlot(
+  input: AvailabilityInput,
+  all: DaySlots[],
+  day: string | null,
+  time: string | null,
+): { ok: true; day: DayOption; slot: Slot } | { ok: false; reason: BookingError } {
+  if (!day || !time) return { ok: false, reason: "not_available" };
+  // התווית ייחודית ביום (dedupeLabels), ולכן מזהה משבצת אחת – גם בליל מעבר השעון
+  const daySlots = all.find((d) => d.date === day);
+  const slot = daySlots?.slots.find((s) => s.label === time);
+  const start = slot ? new Date(slot.start) : zonedToUtc(day, parseTime(time)!);
+  const check = checkBookable(input, start);
+  if (!check.ok) return { ok: false, reason: check.reason };
+  if (!slot || !daySlots) return { ok: false, reason: "not_available" };
+  return { ok: true, day: toDayOption(daySlots), slot: check.slot };
 }
 
 /* ---------------- טקסטים ---------------- */

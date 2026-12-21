@@ -160,17 +160,26 @@ describe("שלב 2 – יום ושעה", () => {
   });
 });
 
-describe("שלב 3 (זמני) – בדיקה חוזרת בשרת", () => {
-  it("שעה פנויה: סיכום עם 'שנה', ובלי שדות פרטים", async () => {
+describe("שלב 3 – בדיקה חוזרת בשרת וטופס פרטים (F4)", () => {
+  it("שעה פנויה: סיכום עם 'שנה', כתובת, ושדות שם וטלפון נגישים", async () => {
     seedHours();
     const { res, main } = await get("/book?service=1&day=2026-12-22&time=10:15");
     expect(res.status).toBe(200);
     expect(main).toContain("שלב 3 מתוך 3 · פרטים");
     expect(main).toContain("יום שלישי 22 בדצמבר");
     expect(main).toContain("10:15–11:00");
-    expect(main).toContain("השעה עוד לא שמורה.");
+    expect(main).toContain("הרב קוק 6, טבריה");
     expect(main).toContain('href="/book?step=2&amp;service=1&amp;day=2026-12-22&amp;time=10%3A15"');
-    expect(main).not.toContain("<input");
+    expect(main).toMatch(/<form method="post" action="\/book"/);
+    expect(main).toMatch(/<label class="field__label" for="name">שם<\/label>/);
+    expect(main).toMatch(/<label class="field__label" for="phone">טלפון נייד<\/label>/);
+    expect(main).toMatch(/id="name"[^>]*autocomplete="name"/);
+    expect(main).toMatch(/id="phone"[^>]*type="tel"[^>]*inputmode="tel"[^>]*autocomplete="tel"/);
+    expect(main).toMatch(/id="phone"[^>]*aria-describedby="phone-hint"/);
+    expect(main).toMatch(/type="hidden" name="day" value="2026-12-22"/);
+    expect(main).toMatch(/type="hidden" name="time" value="10:15"/);
+    expect(main).toContain("קבע תור");
+    expect(main).not.toContain("aria-invalid");
   });
 
   it("שעה שנתפסה: 303 חזרה לבחירת שעה, בלי מטמון", async () => {

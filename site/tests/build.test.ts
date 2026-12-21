@@ -98,7 +98,7 @@ describe("staging לא נסרק", () => {
   });
 
   it("כל עמודי ה-placeholder נבנו", () => {
-    for (const p of ["book/done", "my", "accessibility", "privacy"]) {
+    for (const p of ["my", "accessibility", "privacy"]) {
       expect(existsSync(join(clientDir, p, "index.html")), p).toBe(true);
     }
   });
@@ -117,6 +117,12 @@ describe("עמוד ההזמנה רץ בשרת (F2/F3: שעות פנויות חי
   });
 });
 
+describe("אישור התור רץ בשרת (F4: מידע אישי, no-store)", () => {
+  it("אין /book/done סטטי", () => {
+    expect(existsSync(join(clientDir, "book", "done", "index.html"))).toBe(false);
+  });
+});
+
 describe("אזור הניהול לא נבנה כקבצים סטטיים", () => {
   it("אין שום קובץ תחת /admin בנכסים הסטטיים (כל עמוד עובר בשרת דרך בדיקת הסשן)", () => {
     expect(existsSync(join(clientDir, "admin"))).toBe(false);
@@ -125,8 +131,8 @@ describe("אזור הניהול לא נבנה כקבצים סטטיים", () => 
 
 describe("מערכת העיצוב (docs/design.md)", () => {
   const html = readFileSync(findIndexHtml(), "utf-8");
-  // דף טופס (design.md 5.2). /book עצמו רץ בשרת ונבדק ב-booking-render.test.ts
-  const book = readFileSync(join(clientDir, "book", "done", "index.html"), "utf-8");
+  // דף טופס (design.md 5.2). /book ו-/book/done רצים בשרת ונבדקים ב-booking-render / booking-done
+  const book = readFileSync(join(clientDir, "my", "index.html"), "utf-8");
   const astroDir = join(clientDir, "_astro");
   const css = readdirSync(astroDir)
     .filter((f) => f.endsWith(".css"))
@@ -172,7 +178,7 @@ describe("מערכת העיצוב (docs/design.md)", () => {
     expect(html).toContain("IntersectionObserver");
     expect(html).toContain("data-header-overlay");
     expect(header(book)).toMatch(/class="[^"]*site-header--solid/);
-    for (const p of ["book/done", "my", "accessibility", "privacy"]) {
+    for (const p of ["my", "accessibility", "privacy"]) {
       expect(readFileSync(join(clientDir, p, "index.html"), "utf-8"), p).not.toContain("IntersectionObserver");
     }
   });
