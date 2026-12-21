@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" preserveAspectRatio="xMidYMid slice" role="img" aria-label="איור זמני: סכין גילוח. יוחלף בצילום שחור-לבן של קובי בעבודה">
+  <defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="3.2" fill="#0b0b0b"/></pattern></defs>
+  <rect width="800" height="800" fill="#c6f432"/>
+  <circle cx="420" cy="400" r="300" fill="url(#dots)" opacity=".35"/>
+  <g transform="translate(400 400) rotate(-35)" fill="none" stroke="#0b0b0b" stroke-width="16" stroke-linejoin="round">
+    <path d="M-330 -30 L40 -30 Q60 -30 60 -10 L60 30 L-330 30 Q-350 30 -350 0 Q-350 -30 -330 -30Z" fill="#0b0b0b"/>
+    <path d="M60 -46 L330 -60 Q380 -20 360 40 L60 46Z" fill="#f1f0ea"/>
+    <circle cx="40" cy="0" r="10" fill="#c6f432" stroke="none"/>
+    <path d="M90 20 L330 14"/>
+  </g>
+</svg>

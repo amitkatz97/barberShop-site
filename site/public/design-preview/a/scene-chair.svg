@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" preserveAspectRatio="xMidYMid slice" role="img" aria-label="איור זמני: כיסא ספר באור חם. יוחלף בצילום אמיתי של המספרה">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a1a10"/><stop offset=".55" stop-color="#160f0a"/><stop offset="1" stop-color="#0b0807"/>
+    </linearGradient>
+    <radialGradient id="win" cx="22%" cy="24%" r="55%">
+      <stop offset="0" stop-color="#f2a35a" stop-opacity=".55"/><stop offset=".45" stop-color="#c96a2b" stop-opacity=".18"/><stop offset="1" stop-color="#c96a2b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd2a0" stop-opacity=".22"/><stop offset="1" stop-color="#ffd2a0" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="leather" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5a2c17"/><stop offset=".35" stop-color="#3a1b0e"/><stop offset="1" stop-color="#150a06"/>
+    </linearGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e8c9a4"/><stop offset=".3" stop-color="#6b5444"/><stop offset=".6" stop-color="#2a201a"/><stop offset="1" stop-color="#7a6150"/>
+    </linearGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .8  0 0 0 .07 0"/></filter>
+    <filter id="soft"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="1200" height="1600" fill="url(#bg)"/>
+  <!-- window -->
+  <g opacity=".9">
+    <rect x="90" y="170" width="380" height="560" rx="6" fill="#f3b06c" opacity=".16"/>
+    <path d="M280 170v560M90 450h380" stroke="#120c08" stroke-width="16"/>
+  </g>
+  <rect width="1200" height="1600" fill="url(#win)"/>
+  <polygon points="90,170 470,170 1100,1350 300,1500" fill="url(#beam)" filter="url(#soft)"/>
+  <!-- mirror -->
+  <rect x="640" y="210" width="420" height="640" rx="210" fill="#1d140e" stroke="#7a5236" stroke-width="6"/>
+  <rect x="664" y="234" width="372" height="592" rx="186" fill="#24180f"/>
+  <path d="M720 300 L760 280 L700 760 L680 740Z" fill="#f5c08a" opacity=".12"/>
+  <!-- shelf + bottles -->
+  <rect x="610" y="900" width="480" height="14" fill="#3b2516"/>
+  <g fill="#2e1d12" stroke="#8a5d3b" stroke-width="3">
+    <rect x="660" y="830" width="40" height="70" rx="8"/><rect x="720" y="810" width="34" height="90" rx="8"/><rect x="980" y="840" width="46" height="60" rx="10"/>
+  </g>
+  <!-- chair -->
+  <g transform="translate(330 640)">
+    <ellipse cx="260" cy="870" rx="300" ry="40" fill="#000" opacity=".55"/>
+    <rect x="235" y="690" width="50" height="170" fill="url(#chrome)"/>
+    <ellipse cx="260" cy="866" rx="170" ry="26" fill="url(#chrome)"/>
+    <rect x="170" y="0" width="180" height="90" rx="40" fill="url(#leather)" stroke="#d98a4a" stroke-opacity=".5" stroke-width="3"/>
+    <rect x="245" y="88" width="30" height="40" fill="url(#chrome)"/>
+    <path d="M110 130 Q260 110 410 130 L430 520 Q260 545 90 520Z" fill="url(#leather)" stroke="#d98a4a" stroke-opacity=".55" stroke-width="3"/>
+    <path d="M150 170 L170 490 M260 150 L260 500 M370 170 L350 490" stroke="#120804" stroke-width="5" opacity=".6"/>
+    <path d="M40 500 Q260 470 480 500 L470 640 Q260 670 50 640Z" fill="url(#leather)" stroke="#d98a4a" stroke-opacity=".55" stroke-width="3"/>
+    <rect x="-10" y="420" width="140" height="34" rx="17" fill="url(#chrome)"/>
+    <rect x="390" y="420" width="140" height="34" rx="17" fill="url(#chrome)"/>
+    <path d="M30 450 L60 600 M490 450 L460 600" stroke="#6b5444" stroke-width="14" stroke-linecap="round"/>
+    <rect x="70" y="640" width="380" height="60" rx="12" fill="#1a0e08" stroke="#6b5444" stroke-width="3"/>
+  </g>
+  <rect width="1200" height="1600" filter="url(#grain)"/>
+</svg>

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>כיוון ב׳ – לוח | קובי טולדנו עיצוב שיער</title>
+<link rel="preload" href="fonts/Rubik-hebrew-300-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* ===== כיוון ב׳: "לוח" – בנטו בהיר, צבעי עמוד הספר (כחול/אדום) בגרסה עכשווית ===== */
+:root{
+  --paper:#f2ede4;   /* רקע */
+  --card:#fbf8f3;    /* אריח בהיר */
+  --ink:#15140f;     /* טקסט – 15.8:1 על paper */
+  --muted:#59554c;   /* טקסט משני – 6.4:1 על paper */
+  --cobalt:#2338d9;  /* צבע מותג – לבן עליו 8:1 */
+  --tomato:#e5432b;  /* הדגשה – ink עליו 4.5:1 (רק טקסט גדול/מודגש); לא לטקסט על paper */
+  --radius:1.75rem;
+  --font:"Rubik", system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1rem/1.6 var(--font);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--cobalt);outline-offset:3px;border-radius:.5rem}
+.on-blue :focus-visible{outline-color:#fff}
+.skip{position:absolute;inset-inline-start:1rem;top:-4rem;background:var(--ink);color:#fff;padding:.6rem 1rem;border-radius:999px;z-index:50}
+.skip:focus{top:1rem}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem clamp(1rem, 3vw, 2rem)}
+.logo{display:flex;align-items:center;gap:.6rem;text-decoration:none;font-weight:700;line-height:1.1}
+.logo i{width:2.5rem;height:2.5rem;border-radius:50%;flex:none;
+  background:repeating-linear-gradient(-45deg, var(--tomato) 0 6px, #fff 6px 12px, var(--cobalt) 12px 18px, #fff 18px 24px)}
+.logo small{display:block;font-weight:400;font-size:.75rem;color:var(--muted)}
+.top nav{display:flex;gap:.5rem;align-items:center}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;padding:.55rem 1.1rem;border-radius:999px;
+  text-decoration:none;font-weight:600;background:#fff;box-shadow:inset 0 0 0 1.5px rgba(21,20,15,.15);transition:transform .2s, box-shadow .2s}
+.pill:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.pill--ink{background:var(--ink);color:#fff;box-shadow:none}
+.pill--ink:hover{box-shadow:none;background:#000}
+.pill--white{background:#fff;color:var(--cobalt);box-shadow:none;font-size:1.05rem;min-height:52px;padding:.8rem 1.5rem}
+.hide-sm{display:none}
+@media (min-width:48rem){.hide-sm{display:inline-flex}}
+
+/* ----- הבנטו ----- */
+.bento{display:grid;gap:.75rem;padding:0 clamp(.75rem, 3vw, 2rem) 7rem;grid-template-columns:1fr;max-width:80rem;margin-inline:auto}
+.tile{border-radius:var(--radius);background:var(--card);padding:1.5rem;position:relative;overflow:hidden}
+.tile h2{font-size:1.5rem;line-height:1.15;font-weight:700;margin:0 0 .75rem;letter-spacing:-.01em}
+.label{display:inline-block;font-size:.78rem;font-weight:600;letter-spacing:.06em;color:var(--muted);margin-bottom:.75rem}
+
+.hero{background:var(--cobalt);color:#fff;padding:1.75rem 1.5rem 1.5rem;min-height:30rem;display:flex;flex-direction:column}
+.hero .label{color:#dfe3ff}
+.hero h1{font-weight:800;font-size:clamp(2.75rem, 12vw, 6rem);line-height:.95;letter-spacing:-.03em;margin:0 0 1rem}
+.hero p{font-size:1.15rem;max-width:28ch;margin:0 0 1.5rem;color:#fff}
+.hero .row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-top:auto}
+.hero .meta{font-size:.9rem;color:#dfe3ff}
+/* עמוד ספר: פס מסתובב, דקורטיבי בלבד */
+.pole{position:absolute;inset-block:0;inset-inline-end:0;width:2.25rem;opacity:.95;
+  background:repeating-linear-gradient(-45deg, var(--tomato) 0 14px, #fff 14px 28px, #0f1f9e 28px 42px, #fff 42px 56px);background-size:100% 79px}
+.hero > *:not(.pole){margin-inline-end:2.5rem}
+
+.portrait{padding:0;min-height:22rem;background:var(--tomato)}
+.portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.portrait .tag{position:absolute;inset-inline-start:1rem;bottom:1rem;background:rgba(251,248,243,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-radius:999px;padding:.5rem 1rem;font-weight:600;font-size:.95rem}
+
+.services ul{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.services li a{display:flex;align-items:center;gap:1rem;justify-content:space-between;text-decoration:none;
+  background:#fff;border-radius:1.1rem;padding:1rem 1.1rem;transition:background .2s, transform .2s}
+.services li a:hover{background:var(--ink);color:#fff;transform:translateX(-4px)}
+.services li a:hover .desc{color:#d9d5cc}
+.services strong{display:block;font-size:1.15rem;font-weight:700}
+.services .desc{font-size:.9rem;color:var(--muted)}
+.chip{flex:none;font-weight:700;font-size:.9rem;background:var(--paper);border-radius:999px;padding:.35rem .8rem;color:var(--ink)}
+
+.about{background:var(--ink);color:#f2ede4}
+.about .label{color:#c9c4b9}
+.about p{margin:0 0 .75rem;font-size:1.05rem}
+.about blockquote{margin:0 0 1rem;font-size:clamp(1.5rem, 4.5vw, 2rem);line-height:1.2;font-weight:700}
+.about blockquote::before{content:"”";display:block;font-size:3.5rem;line-height:.6;color:var(--tomato)}
+
+.steps ol{list-style:none;margin:0;padding:0;counter-reset:s;display:grid;gap:.9rem}
+.steps li{counter-increment:s;display:flex;gap:.8rem;align-items:center;font-weight:500}
+.steps li::before{content:counter(s);flex:none;display:grid;place-items:center;width:2.25rem;height:2.25rem;border-radius:50%;background:var(--cobalt);color:#fff;font-weight:700}
+
+.visit dl{margin:0;display:grid;gap:.75rem}
+.visit dt{font-size:.78rem;color:var(--muted);font-weight:600}
+.visit dd{margin:0;font-size:1.1rem;font-weight:500}
+.map{height:9rem;border-radius:1.1rem;margin-bottom:1rem;background:
+  linear-gradient(90deg, transparent 48%, #fff 48% 52%, transparent 52%) 0 0/100% 100%,
+  linear-gradient(0deg, transparent 60%, #fff 60% 64%, transparent 64%) 0 0/100% 100%,
+  linear-gradient(20deg, transparent 30%, #fff 30% 33%, transparent 33%) 0 0/100% 100%,
+  #dcd5c8;position:relative}
+.map::after{content:"";position:absolute;inset-inline-start:46%;top:38%;width:1.5rem;height:1.5rem;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--tomato);box-shadow:0 0 0 4px rgba(229,67,43,.25)}
+
+.work{padding:0;min-height:12rem}
+.work img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mine{background:#ffd9cf}
+.mine p{margin:0 0 1rem}
+
+@media (min-width:40rem){
+  .bento{grid-template-columns:repeat(2, 1fr)}
+  .hero{grid-column:1 / -1}
+  .services{grid-column:1 / -1}
+}
+@media (min-width:64rem){
+  .bento{grid-template-columns:repeat(4, 1fr);grid-auto-flow:dense}
+  .hero{grid-column:span 3;grid-row:span 2;min-height:34rem;padding:2.5rem}
+  .portrait{grid-row:span 2}
+  .services{grid-column:span 2;grid-row:span 2}
+  .about{grid-column:span 2}
+}
+
+/* פס הזמנה צף (זכוכית במינון: רקע כמעט אטום, הניגודיות לא תלויה במה שמאחור) */
+.dock{position:fixed;inset-inline:.75rem;bottom:max(.75rem, env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:.75rem;
+  padding:.5rem .5rem .5rem 1rem;padding-inline-start:1.1rem;border-radius:999px;background:rgba(251,248,243,.92);
+  backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);box-shadow:0 12px 32px rgba(21,20,15,.18), inset 0 0 0 1px rgba(255,255,255,.6)}
+.dock span{font-size:.9rem;font-weight:500;flex:1;line-height:1.25}
+.dock .pill{background:var(--cobalt);color:#fff;box-shadow:none;min-height:48px;padding-inline:1.4rem}
+@media (min-width:64rem){.dock{inset-inline:auto 2rem;bottom:2rem;width:26rem}}
+@media (prefers-reduced-transparency:reduce){.dock,.portrait .tag{background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+footer{padding:0 2rem 8rem;text-align:center;color:var(--muted);font-size:.9rem}
+
+@media (prefers-reduced-motion:no-preference){
+  .pole{animation:pole 3s linear infinite}
+  @keyframes pole{to{background-position:0 79px}}
+  @supports (animation-timeline:view()){
+    .tile:not(.hero){animation:pop linear both;animation-timeline:view();animation-range:entry 0% entry 55%}
+    @keyframes pop{from{opacity:.2;transform:translateY(2rem) scale(.96)}to{opacity:1;transform:none}}
+  }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">דלג לתוכן</a>
+<header class="top">
+  <a class="logo" href="#"><i aria-hidden="true"></i><span>קובי טולדנו<small>עיצוב שיער · טבריה</small></span></a>
+  <nav aria-label="ראשי">
+    <a class="pill hide-sm" href="#services">שירותים</a>
+    <a class="pill" href="#">התור שלי</a>
+    <a class="pill pill--ink hide-sm" href="#">קבע תור</a>
+  </nav>
+</header>
+
+<main id="main" class="bento">
+  <section class="tile hero on-blue" aria-labelledby="h1">
+    <span class="pole" aria-hidden="true"></span>
+    <span class="label">מספרה · הרב קוק 6, טבריה</span>
+    <h1 id="h1">תספורת טובה, בלי להתקשר.</h1>
+    <p>קובעים תור אצל קובי בדקה, מהטלפון. בוחרים תספורת, יום ושעה – וזהו.</p>
+    <div class="row">
+      <a class="pill pill--white" href="#">קבע תור עכשיו ←</a>
+      <span class="meta">עד 14 יום מראש · שינוי וביטול עד שעתיים לפני</span>
+    </div>
+  </section>
+
+  <figure class="tile portrait" style="margin:0">
+    <!-- להחליף בצילום אמיתי: דיוקן של קובי, חצי גוף, רקע נקי -->
+    <img src="portrait.svg" alt="" width="800" height="1000">
+    <figcaption class="tag">קובי, הספר שלך</figcaption>
+  </figure>
+
+  <section class="tile services" id="services" aria-labelledby="svc-h">
+    <span class="label">שלב 1 מתוך 3</span>
+    <h2 id="svc-h">מה עושים היום?</h2>
+    <ul>
+      <li><a href="#"><span><strong>תספורת מלאה</strong><span class="desc">שיער + זקן</span></span><span class="chip">45 דק׳</span></a></li>
+      <li><a href="#"><span><strong>רק שיער</strong><span class="desc">תספורת בלי זקן</span></span><span class="chip">30 דק׳</span></a></li>
+      <li><a href="#"><span><strong>רק זקן</strong><span class="desc">עיצוב וסידור זקן</span></span><span class="chip">15 דק׳</span></a></li>
+      <li><a href="#"><span><strong>תספורת ילד</strong><span class="desc">לילדים</span></span><span class="chip">30 דק׳</span></a></li>
+    </ul>
+  </section>
+
+  <section class="tile about" aria-labelledby="about-h">
+    <span class="label" id="about-h">על המספרה</span>
+    <blockquote>בכיסא של קובי לא ממהרים.</blockquote>
+    <p>כל תספורת מתחילה בשיחה קצרה על מה שמתאים לך, ונגמרת כשאתה יוצא מרוצה. תספורות לגברים ולילדים, עיצוב זקן, והכל בתור מסודר.</p>
+  </section>
+
+  <section class="tile steps" aria-labelledby="steps-h">
+    <span class="label">איך זה עובד</span>
+    <h2 id="steps-h">שלושה מסכים, וזהו.</h2>
+    <ol><li>בוחרים תספורת</li><li>בוחרים יום ושעה פנויים</li><li>שם וטלפון – ומקבלים אישור ב-SMS</li></ol>
+  </section>
+
+  <section class="tile visit" aria-labelledby="visit-h">
+    <span class="label" id="visit-h">איך מגיעים</span>
+    <div class="map" aria-hidden="true"></div>
+    <dl>
+      <div><dt>כתובת</dt><dd>הרב קוק 6, טבריה</dd></div>
+      <div><dt>שעות</dt><dd>שעות הפתיחה יתעדכנו בקרוב</dd></div>
+      <div><dt>טלפון</dt><dd>הטלפון יתעדכן בקרוב</dd></div>
+    </dl>
+    <p style="margin:1rem 0 0"><a class="pill" href="https://www.google.com/maps/search/?api=1&amp;query=%D7%94%D7%A8%D7%91%20%D7%A7%D7%95%D7%A7%206%20%D7%98%D7%91%D7%A8%D7%99%D7%94" rel="noopener">פתח במפות</a></p>
+  </section>
+
+  <!-- להחליף ב-3 צילומי עבודות אמיתיות (תספורות של קובי) -->
+  <div class="tile work"><img src="work-1.svg" alt="" loading="lazy" width="600" height="600"></div>
+  <div class="tile work"><img src="work-2.svg" alt="" loading="lazy" width="600" height="600"></div>
+  <div class="tile work"><img src="work-3.svg" alt="" loading="lazy" width="600" height="600"></div>
+
+  <section class="tile mine" aria-labelledby="mine-h">
+    <span class="label">כבר קבעת?</span>
+    <h2 id="mine-h">התור שלי</h2>
+    <p>רוצה לשנות או לבטל? אפשר עד שעתיים לפני התור, בלי להתקשר.</p>
+    <a class="pill" href="#">לתורים שלי</a>
+  </section>
+</main>
+
+<footer>© קובי טולדנו עיצוב שיער · <a href="#">הצהרת נגישות</a> · <a href="#">מדיניות פרטיות</a></footer>
+
+<div class="dock"><span>התור הבא שלך<br>במרחק דקה</span><a class="pill" href="#">קבע תור</a></div>
+</body>
+</html>

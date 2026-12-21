@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>כיוון א׳ – סצנה | קובי טולדנו עיצוב שיער</title>
+<link rel="preload" href="fonts/FrankRuhlLibre-hebrew-400-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Heebo-hebrew-300-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* ===== כיוון א׳: "סצנה" – תמונה קבועה, טקסט שגולל מעליה ===== */
+:root{
+  --night:#0f0d0b;      /* רקע */
+  --night-2:#1a1512;    /* משטחים */
+  --cream:#f3ebdd;      /* טקסט ראשי – 16.4:1 על night */
+  --muted:#c9bba6;      /* טקסט משני – 10.3:1 על night */
+  --ember:#e8893a;      /* צבע מותג – 7.4:1 על night */
+  --ember-ink:#1a0e05;  /* טקסט על ember – 7.3:1 */
+  --line:rgba(243,235,221,.16);
+  --display:"Frank Ruhl Libre", "David Libre", serif;
+  --body:"Heebo", system-ui, sans-serif;
+  --stage-h:100vh;
+}
+@supports (height:100lvh){:root{--stage-h:100lvh}} /* lvh: התמונה מכסה גם כשסרגל הכתובת של ספארי מתכווץ */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--night);color:var(--cream);font:400 1.0625rem/1.7 var(--body);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--ember);outline-offset:3px;border-radius:4px}
+.skip{position:absolute;inset-inline-start:1rem;top:-4rem;background:var(--ember);color:var(--ember-ink);padding:.6rem 1rem;border-radius:999px;z-index:50;font-weight:700}
+.skip:focus{top:1rem}
+.wrap{width:min(100% - 2.5rem, 72rem);margin-inline:auto}
+
+/* ----- header ----- */
+.top{position:fixed;inset-inline:0;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  padding:max(.9rem, env(safe-area-inset-top)) 1.25rem .9rem;
+  background:linear-gradient(to bottom, rgba(15,13,11,.85), rgba(15,13,11,0))}
+.brand{font:800 1.25rem/1 var(--display);text-decoration:none;letter-spacing:-.01em}
+.brand small{display:block;font:500 .7rem/1.4 var(--body);letter-spacing:.18em;color:var(--muted);margin-top:.2rem}
+.top nav{display:flex;align-items:center;gap:1.25rem;font-weight:500;font-size:.95rem}
+.top nav a:not(.btn){text-decoration:none;opacity:.9}
+.top nav a:not(.btn):hover{text-decoration:underline;text-underline-offset:.3em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:48px;padding:.75rem 1.5rem;border-radius:999px;
+  background:var(--ember);color:var(--ember-ink);font-weight:700;text-decoration:none;transition:transform .2s ease, background .2s}
+.btn:hover{background:#f19a50;transform:translateY(-1px)}
+.btn--ghost{background:transparent;color:var(--cream);box-shadow:inset 0 0 0 1.5px var(--cream)}
+.btn--ghost:hover{background:rgba(243,235,221,.1)}
+.top .btn{min-height:44px;padding:.55rem 1.1rem}
+.hide-sm{display:none}
+@media (min-width:48rem){.hide-sm{display:inline}}
+
+/* ----- STAGE: התמונה הקבועה -----
+   לא background-attachment:fixed (לא עובד באייפון).
+   התמונה היא אלמנט sticky בגובה המסך; התוכן עולה מעליה עם margin שלילי.
+   כשה-stage נגמר, התמונה "משתחררת" ונגללת למעלה – סוף פרק. */
+.stage{position:relative;view-timeline:--stage block}
+.stage__media{position:sticky;top:0;height:var(--stage-h);overflow:hidden;z-index:0}
+.stage__media img{width:100%;height:100%;object-fit:cover;display:block}
+.stage__media::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(to top, rgba(15,13,11,.92) 0%, rgba(15,13,11,.55) 45%, rgba(15,13,11,.35) 100%)}
+.stage__content{position:relative;z-index:1;margin-top:calc(var(--stage-h) * -1)}
+
+/* hero – פרק ראשון */
+.hero{min-height:var(--stage-h);display:flex;flex-direction:column;justify-content:flex-end;padding-block:7rem 3.5rem}
+.eyebrow{font:600 .8rem/1 var(--body);letter-spacing:.2em;color:var(--ember);margin:0 0 1rem}
+.hero h1{font:900 clamp(3rem, 14vw, 8.5rem)/.92 var(--display);letter-spacing:-.02em;margin:0;text-wrap:balance}
+.hero h1 em{font-style:normal;color:var(--ember)}
+.hero p.lead{font-size:clamp(1.125rem, 2.6vw, 1.35rem);color:var(--cream);max-width:32ch;margin:1.25rem 0 2rem}
+.hero .actions{display:flex;flex-wrap:wrap;gap:.75rem}
+.scroll-cue{margin-top:2.5rem;font-size:.85rem;color:var(--muted);display:flex;align-items:center;gap:.6rem}
+.scroll-cue span{display:inline-block;width:1px;height:2.5rem;background:var(--muted)}
+
+/* כרטיסי טקסט שצפים מעל התמונה */
+.float{padding-block:30vh}
+.card{max-width:34rem;background:rgba(15,13,11,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  border:1px solid var(--line);border-radius:1.5rem;padding:clamp(1.5rem, 5vw, 2.75rem);margin-block:0 40vh}
+.card:last-child{margin-bottom:0}
+.card h2{font:800 clamp(2rem, 7vw, 3.25rem)/1.05 var(--display);margin:0 0 1rem}
+.card p{margin:0 0 .9rem;color:var(--cream)}
+.card .sig{font:italic 600 1.1rem var(--display);color:var(--ember);margin-top:1.25rem}
+.card--end{margin-inline-start:auto}
+
+/* ----- SERVICES (רקע מלא) ----- */
+.services{position:relative;z-index:2;background:var(--night);padding-block:6rem 5rem;border-top:1px solid var(--line)}
+.sec-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:1rem;margin-bottom:2.5rem}
+.sec-head h2{font:800 clamp(2.25rem, 8vw, 4.5rem)/1 var(--display);margin:0}
+.sec-head p{color:var(--muted);margin:0;max-width:30ch}
+.svc{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.svc li{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.25rem 1rem;padding:1.4rem 0;border-bottom:1px solid var(--line)}
+.svc h3{font:700 clamp(1.5rem, 5vw, 2.25rem)/1.1 var(--display);margin:0}
+.svc .desc{grid-column:1;color:var(--muted);font-size:.95rem}
+.svc .dur{grid-row:1 / span 2;grid-column:2;text-align:center;font:700 1.75rem/1 var(--body);color:var(--ember)}
+.svc .dur small{display:block;font:500 .75rem/1.6 var(--body);color:var(--muted)}
+.svc a{grid-column:1 / -1;justify-self:start;font-weight:600;font-size:.95rem;text-underline-offset:.3em;color:var(--cream)}
+.svc a:hover{color:var(--ember)}
+@media (min-width:48rem){
+  .svc li{grid-template-columns:1fr 10rem auto;padding:1.75rem 0}
+  .svc .dur{grid-column:2}
+  .svc a{grid-column:3;grid-row:1 / span 2;justify-self:end}
+}
+
+/* ----- VISIT: פרק שני עם תמונה קבועה ----- */
+.visit .card dl{margin:0;display:grid;gap:1rem}
+.visit dt{font-size:.8rem;letter-spacing:.15em;color:var(--ember);font-weight:600}
+.visit dd{margin:0;font-size:1.15rem}
+.visit .actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.75rem}
+
+footer{position:relative;z-index:2;background:var(--night);border-top:1px solid var(--line);padding:2.5rem 0 7rem;color:var(--muted);font-size:.9rem}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem}
+footer a{color:var(--cream)}
+
+/* כפתור קבוע בתחתית המובייל */
+.dock{position:fixed;inset-inline:1rem;bottom:max(1rem, env(safe-area-inset-bottom));z-index:30;display:flex}
+.dock .btn{flex:1;box-shadow:0 10px 30px rgba(0,0,0,.45);min-height:56px;font-size:1.05rem}
+@media (min-width:48rem){.dock{display:none}}
+
+/* ----- תנועה: רק אם הדפדפן תומך, ורק אם המשתמש לא ביקש פחות תנועה ----- */
+@media (prefers-reduced-motion:no-preference){
+  @supports (animation-timeline:view()){
+    .stage__media img{animation:slow-zoom linear both;animation-timeline:--stage;animation-range:contain 0% contain 100%}
+    @keyframes slow-zoom{from{transform:scale(1.12)}to{transform:scale(1)}}
+    .card,.svc li{animation:rise linear both;animation-timeline:view();animation-range:entry 0% entry 70%}
+    @keyframes rise{from{opacity:0;transform:translateY(3rem)}to{opacity:1;transform:none}}
+  }
+  .scroll-cue span{animation:cue 2s ease-in-out infinite;transform-origin:top}
+  @keyframes cue{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">דלג לתוכן</a>
+
+<header class="top">
+  <a class="brand" href="#">קובי טולדנו<small>עיצוב שיער · טבריה</small></a>
+  <nav aria-label="ראשי">
+    <a href="#services" class="hide-sm">שירותים</a>
+    <a href="#visit" class="hide-sm">איך מגיעים</a>
+    <a href="#">התור שלי</a>
+    <a class="btn" href="#">קבע תור</a>
+  </nav>
+</header>
+
+<main id="main">
+  <!-- פרק 1: תמונה קבועה + פתיח + "על המספרה" -->
+  <section class="stage" aria-label="פתיח">
+    <div class="stage__media">
+      <!-- להחליף בצילום אמיתי: קובי ליד הכיסא, אור חלון חם. AVIF/WebP, 1600px לאורך -->
+      <img src="scene-chair.svg" alt="" width="1200" height="1600">
+    </div>
+    <div class="stage__content">
+      <div class="wrap hero">
+        <p class="eyebrow">הרב קוק 6 · טבריה</p>
+        <h1>תספורת טובה,<br><em>בלי להתקשר.</em></h1>
+        <p class="lead">קובעים תור אצל קובי בדקה, מהטלפון. בוחרים תספורת, יום ושעה – וזהו.</p>
+        <div class="actions">
+          <a class="btn" href="#">קבע תור עכשיו</a>
+          <a class="btn btn--ghost" href="#services">מה עושים פה</a>
+        </div>
+        <p class="scroll-cue" aria-hidden="true"><span></span>גללו</p>
+      </div>
+      <div class="wrap float">
+        <article class="card card--end">
+          <p class="eyebrow">על המספרה</p>
+          <h2>בכיסא של קובי לא ממהרים.</h2>
+          <p>כל תספורת מתחילה בשיחה קצרה על מה שמתאים לך, ונגמרת כשאתה יוצא מרוצה.</p>
+          <p>תספורות לגברים ולילדים, עיצוב זקן, והכל בתור מסודר – בלי לחכות ובלי להתקשר.</p>
+          <p class="sig">— קובי טולדנו</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- שירותים: רקע מלא, הקריאה הכי חשובה – בלי אפקטים על הטקסט -->
+  <section class="services" id="services" aria-labelledby="svc-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="svc-h">מה עושים<br>בכיסא.</h2>
+        <p>ארבעה סוגי תורים. בוחרים אחד, ורואים מיד את השעות הפנויות.</p>
+      </div>
+      <ul class="svc">
+        <li><h3>תספורת מלאה</h3><span class="desc">שיער + זקן</span><span class="dur">45<small>דקות</small></span><a href="#">לקבוע תספורת מלאה ←</a></li>
+        <li><h3>רק שיער</h3><span class="desc">תספורת בלי זקן</span><span class="dur">30<small>דקות</small></span><a href="#">לקבוע תספורת ←</a></li>
+        <li><h3>רק זקן</h3><span class="desc">עיצוב וסידור זקן</span><span class="dur">15<small>דקות</small></span><a href="#">לקבוע זקן ←</a></li>
+        <li><h3>תספורת ילד</h3><span class="desc">לילדים</span><span class="dur">30<small>דקות</small></span><a href="#">לקבוע לילד ←</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- פרק 2: תמונה קבועה שנייה + איך מגיעים -->
+  <section class="stage visit" id="visit" aria-label="איך מגיעים">
+    <div class="stage__media">
+      <!-- להחליף בצילום אמיתי: הכלים של קובי על משטח העבודה / חזית המספרה -->
+      <img src="scene-tools.svg" alt="" width="1200" height="1600" loading="lazy">
+    </div>
+    <div class="stage__content">
+      <div class="wrap float">
+        <article class="card">
+          <p class="eyebrow">ביקור</p>
+          <h2>נתראה בהרב קוק.</h2>
+          <dl>
+            <div><dt>כתובת</dt><dd>הרב קוק 6, טבריה</dd></div>
+            <div><dt>שעות</dt><dd>שעות הפתיחה יתעדכנו בקרוב</dd></div>
+            <div><dt>טלפון</dt><dd>הטלפון יתעדכן בקרוב</dd></div>
+          </dl>
+          <div class="actions">
+            <a class="btn" href="#">קבע תור</a>
+            <a class="btn btn--ghost" href="https://www.google.com/maps/search/?api=1&amp;query=%D7%94%D7%A8%D7%91%20%D7%A7%D7%95%D7%A7%206%20%D7%98%D7%91%D7%A8%D7%99%D7%94" rel="noopener">פתח במפות</a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© קובי טולדנו עיצוב שיער · הרב קוק 6, טבריה</span>
+    <span><a href="#">הצהרת נגישות</a> · <a href="#">מדיניות פרטיות</a></span>
+  </div>
+</footer>
+
+<div class="dock"><a class="btn" href="#">קבע תור · פחות מדקה</a></div>
+</body>
+</html>
