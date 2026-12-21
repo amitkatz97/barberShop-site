@@ -233,3 +233,6 @@ curl https://<כתובת workers.dev>/api/health
 | דף לא קיים | 404 עם noindex |
 
 הערה לעתיד: כותרת `X-Robots-Tag` מוחזרת רק מ-routes של השרת, לא מדפים סטטיים. ב-staging זה מכוסה ע"י robots.txt + meta. צילומי מסך: `docs/screenshots/staging-home-{mobile,desktop}.png`.
+
+### סודות staging לאדמין (2026-12-21)
+הוגדרו ב-Worker `kobi-toledano-site-staging` דרך ה-API של Cloudflare: `ADMIN_PASSWORD_HASH` (PBKDF2, 30k איטרציות), `ADMIN_SESSION_SECRET` (48 בתים אקראיים). הסיסמה נוצרה אקראית ונמסרה לבעלים בקובץ; היא לא נשמרה בריפו או בסשן. ל-production ייווצרו ערכים חדשים בשער 3.
