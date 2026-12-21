@@ -12,7 +12,7 @@ const slots: Record<string, { width: number; height: number; maxKB: number }> = 
   heroMobile: { width: 720, height: 1280, maxKB: 100 },
   visit: { width: 1600, height: 1067, maxKB: 200 },
   visitMobile: { width: 720, height: 1280, maxKB: 120 },
-  map: { width: 800, height: 500, maxKB: 60 },
+  map: { width: 1200, height: 750, maxKB: 60 },
 };
 
 function expectFile(src: string, maxKB?: number) {
@@ -52,5 +52,13 @@ describe("תמונות לפי חריצי design.md", () => {
       expect(img.alt.length).toBeGreaterThan(0);
       expectFile(img.src, 70);
     }
+  });
+
+  it("מפה: תמונה אמיתית (AVIF + WebP, 8:5), עם alt תיאורי, בלי ה-SVG הזמני", () => {
+    expect(images.map.src).toBe("/images/map.webp");
+    expect(images.map.avif).toBe("/images/map.avif");
+    expect(images.map.width / images.map.height).toBeCloseTo(8 / 5);
+    expect(images.map.alt).toContain("הרב קוק 6");
+    expect(existsSync(fileOf("/images/map.svg"))).toBe(false);
   });
 });
