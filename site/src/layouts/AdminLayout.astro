@@ -10,10 +10,12 @@ interface Props {
   title: string;
   /** הלשונית הפעילה. בלי – אין ניווט (טופס ההתחברות). */
   tab?: "journal" | "availability" | "services" | "notifications";
+  /** תוכן רחב (תצוגת שבוע ביומן, F9): 72rem במקום 48rem */
+  wide?: boolean;
 }
-const { title, tab } = Astro.props;
+const { title, tab, wide = false } = Astro.props;
 const tabs = [
-  { id: "journal", href: "/admin", label: "יומן" },
+  { id: "journal", href: "/admin/appointments", label: "יומן" },
   { id: "availability", href: "/admin/availability", label: "זמינות" },
   { id: "services", href: "/admin/services", label: "תספורות" },
   { id: "notifications", href: "/admin/notifications", label: "התראות" },
@@ -30,7 +32,7 @@ const tabs = [
     <meta name="apple-mobile-web-app-title" content="ניהול מספרה" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   </Fragment>
-  <div class:list={["page", tab ? "page--admin" : "page--form", { "has-tabs": tab }]}>
+  <div class:list={["page", tab ? "page--admin" : "page--form", { "has-tabs": tab, "page--admin-wide": wide }]}>
     <div class="page__inner">
       {
         tab && (
@@ -73,6 +75,9 @@ const tabs = [
 </script>
 
 <style is:global>
+  .page--admin.page--admin-wide .page__inner {
+    width: min(100% - 2 * var(--gutter), var(--maxw));
+  }
   /* ----- לשוניות הניהול ----- */
   .admin-tabs {
     display: flex;

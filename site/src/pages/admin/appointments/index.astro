@@ -1,0 +1,577 @@
+---
+/**
+ * F9 – יומן תורים. design.md 5.4: מתג "יום / שבוע", רשימה כרונולוגית, טלפון כקישור tel:,
+ * כפתור "בטל" (מוביל לשאלת אישור), חסימות באפור, וסימון תורים שמחוץ לזמינות הנוכחית.
+ * ?view=day|week&date=YYYY-MM-DD (שעון ישראל), ‎&show=all = גם מבוטלים. שאילתה אחת לתצוגה.
+ * בלי JavaScript; בשבוע בדסקטופ סקריפט קטן פותח את כל הימים.
+ */
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { getDb } from "../../../lib/db";
+import {
+  buildJournal,
+  findAppointment,
+  FLAG_TEXT,
+  journalUrl,
+  loadJournal,
+  parseJournalQuery,
+  rangeUtc,
+  STATUS_TEXT,
+  stepDate,
+  viewDates,
+  type JournalAppointmentItem,
+} from "../../../lib/journal";
+import { formatLocalMobile } from "../../../lib/phone";
+import { formatLocalTime, formatLongDate, formatShortDate, localDateOf, WEEKDAY_NAMES, weekdayOf } from "../../../lib/time";
+
+export const prerender = false;
+
+const db = getDb();
+const now = new Date();
+const q = parseJournalQuery(Astro.url.searchParams, now);
+const dates = viewDates(q.view, q.date);
+const data = await loadJournal(db, rangeUtc(dates), q.showCancelled);
+const days = buildJournal(data, dates, now);
+const today = localDateOf(now);
+
+const cancelledId = Number(Astro.url.searchParams.get("cancelled")) || 0;
+const cancelled = cancelledId > 0 ? await findAppointment(db, cancelledId) : null;
+const cancelledOk = cancelled && cancelled.status !== "booked" ? cancelled : null;
+
+const isDay = q.view === "day";
+const prev = journalUrl({ ...q, date: stepDate(q.view, q.date, -1) });
+const next = journalUrl({ ...q, date: stepDate(q.view, q.date, 1) });
+const todayUrl = journalUrl({ ...q, date: today });
+const showsToday = dates.includes(today);
+const rangeTitle = isDay
+  ? formatLongDate(q.date)
+  : `${formatShortDate(dates[0]!).split(" ")[1]} – ${formatShortDate(dates[6]!).split(" ")[1]}.${dates[6]!.slice(0, 4)}`;
+const totalActive = days.reduce((n, d) => n + d.activeCount, 0);
+const cancelHref = (a: JournalAppointmentItem) =>
+  `/admin/appointments/cancel?${new URLSearchParams({ id: String(a.id), view: q.view, date: q.date })}`;
+const statusTag = (a: JournalAppointmentItem) =>
+  a.status !== "booked" ? STATUS_TEXT[a.status] : a.timeState === "past" ? "הסתיים" : a.timeState === "now" ? "עכשיו" : null;
+---
+
+<AdminLayout title="יומן תורים" tab="journal" wide={!isDay}>
+  <h1>יומן תורים</h1>
+
+  {
+    cancelledOk && (
+      <div class="msg msg--success" role="status" tabindex="-1" autofocus>
+        <span class="msg__icon" aria-hidden="true">✓</span>
+        <div class="msg__body">
+          <p class="msg__title">
+            התור של <bdi>{cancelledOk.customerName}</bdi> ביום {WEEKDAY_NAMES[weekdayOf(localDateOf(cancelledOk.start))]}{" "}
+            {formatShortDate(localDateOf(cancelledOk.start)).split(" ")[1]} ב-{formatLocalTime(cancelledOk.start)} בוטל. השעה פנויה עכשיו
+            להזמנות.
+          </p>
+          <p>
+            הלקוח לא מקבל הודעה אוטומטית. כדאי להתקשר אליו:{" "}
+            <a href={`tel:${cancelledOk.phone}`} class="jr-nowrap">
+              <bdi dir="ltr">{formatLocalMobile(cancelledOk.phone)}</bdi>
+            </a>
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  <div class="jr-bar">
+    <nav class="jr-views" aria-label="תצוגה">
+      <a class="jr-pill" href={journalUrl({ ...q, view: "day" })} aria-current={isDay ? "page" : undefined}>יום</a>
+      <a class="jr-pill" href={journalUrl({ ...q, view: "week" })} aria-current={!isDay ? "page" : undefined}>שבוע</a>
+    </nav>
+    <nav class="jr-nav" aria-label={isDay ? "מעבר בין ימים" : "מעבר בין שבועות"}>
+      <a class="btn btn--ghost btn--sm" href={prev} rel="prev">
+        <span aria-hidden="true">→</span> {isDay ? "יום קודם" : "שבוע קודם"}
+      </a>
+      {
+        !showsToday && (
+          <a class="btn btn--ghost btn--sm" href={todayUrl}>
+            היום
+          </a>
+        )
+      }
+      <a class="btn btn--ghost btn--sm" href={next} rel="next">
+        {isDay ? "יום הבא" : "שבוע הבא"} <span aria-hidden="true">←</span>
+      </a>
+    </nav>
+  </div>
+
+  <div class="jr-head">
+    <h2 class="jr-title" aria-live="polite">
+      {rangeTitle}
+      {isDay && q.date === today && <span class="jr-today">היום</span>}
+    </h2>
+    <p class="jr-count">
+      {totalActive === 0 ? "אין תורים" : totalActive === 1 ? "תור אחד" : `${totalActive} תורים`}
+    </p>
+  </div>
+
+  <div class="jr-tools">
+    <form method="get" action="/admin/appointments" class="jr-goto">
+      <input type="hidden" name="view" value={q.view} />
+      {q.showCancelled && <input type="hidden" name="show" value="all" />}
+      <label for="jr-date" class="visually-hidden">מעבר לתאריך</label>
+      <input class="input jr-goto__input" type="date" id="jr-date" name="date" value={q.date} min="2020-01-01" max="2100-12-31" />
+      <button class="btn btn--ghost btn--sm" type="submit">עבור לתאריך</button>
+    </form>
+    <a class="link-action jr-toggle" href={journalUrl({ ...q, showCancelled: !q.showCancelled })}>
+      {q.showCancelled ? "הסתר תורים מבוטלים" : "הצג גם תורים מבוטלים"}
+    </a>
+  </div>
+
+  {
+    isDay ? (
+      days.map((d) => (
+        <section class="card jr-day" aria-label={`${WEEKDAY_NAMES[d.weekday]} ${formatShortDate(d.date).split(" ")[1]}`}>
+          <p class="jr-hours">{d.hours.length ? <>שעות פתיחה: {d.hours.map((h, i) => <>{i > 0 && ", "}<bdi dir="ltr">{h}</bdi></>)}</> : "סגור ביום הזה (אין שעות קבועות)"}</p>
+          {d.items.length === 0 ? (
+            <p class="jr-empty">{d.isPast ? "לא היו תורים ביום הזה." : "אין תורים ביום הזה."}</p>
+          ) : (
+            <ol class="jr-list" role="list">
+              {d.items.map((it) =>
+                it.kind === "block" ? (
+                  <li class="jr-block">
+                    <span class="jr-time">
+                      <bdi dir="ltr">{it.timeRange}</bdi>
+                    </span>
+                    <span>
+                      חסום{it.reason && <> · <bdi>{it.reason}</bdi></>}
+                    </span>
+                  </li>
+                ) : (
+                  <li
+                    id={`appt-${it.id}`}
+                    class:list={["jr-appt", { "is-past": it.timeState === "past", "is-cancelled": it.status !== "booked", "is-flagged": it.flag }]}
+                  >
+                    <p class="jr-time">
+                      <bdi dir="ltr">{it.timeRange}</bdi>
+                    </p>
+                    <div class="jr-appt__main">
+                      <p class="jr-appt__name">
+                        <bdi>{it.customerName}</bdi>
+                      </p>
+                      <p class="jr-appt__meta">
+                        <bdi>{it.serviceName}</bdi>
+                      </p>
+                      <p class="jr-appt__phone">
+                        <a href={`tel:${it.phone}`} aria-label={`התקשר אל ${it.customerName}, ${it.phoneDisplay}`}>
+                          <bdi dir="ltr">{it.phoneDisplay}</bdi>
+                        </a>
+                      </p>
+                      {(it.flag || statusTag(it)) && (
+                        <p class="jr-tags">
+                          {it.flag && (
+                            <span class="jr-flag">
+                              <span aria-hidden="true">!</span> {FLAG_TEXT[it.flag]}
+                            </span>
+                          )}
+                          {statusTag(it) && <span class="jr-status">{statusTag(it)}</span>}
+                        </p>
+                      )}
+                    </div>
+                    {it.cancellable && (
+                      <a class="btn btn--danger btn--sm jr-cancel" href={cancelHref(it)}>
+                        בטל
+                        <span class="visually-hidden">
+                          {" "}
+                          את התור של {it.customerName} ב-{it.timeRange.split("–")[0]}
+                        </span>
+                      </a>
+                    )}
+                  </li>
+                ),
+              )}
+            </ol>
+          )}
+        </section>
+      ))
+    ) : (
+      <div class="jr-week">
+        {days.map((d) => (
+          <details class:list={["card", "jr-wday", { "is-today": d.isToday, "is-past": d.isPast }]} open={d.isToday || (!showsToday && d === days[0])}>
+            <summary class="jr-wday__sum">
+              <span class="jr-wday__name">
+                {WEEKDAY_NAMES[d.weekday]} {formatShortDate(d.date).split(" ")[1]}
+                {d.isToday && <span class="jr-today">היום</span>}
+              </span>
+              <span class="jr-wday__count">
+                {d.activeCount === 0 ? (d.hours.length ? "אין תורים" : "סגור") : d.activeCount === 1 ? "תור אחד" : `${d.activeCount} תורים`}
+              </span>
+            </summary>
+            {d.items.length > 0 && (
+              <ol class="jr-wlist" role="list">
+                {d.items.map((it) =>
+                  it.kind === "block" ? (
+                    <li class="jr-wblock">
+                      חסום <bdi dir="ltr">{it.timeRange}</bdi>
+                    </li>
+                  ) : (
+                    <li class:list={["jr-witem", { "is-past": it.timeState === "past", "is-cancelled": it.status !== "booked", "is-flagged": it.flag }]}>
+                      <a href={`${journalUrl({ ...q, view: "day", date: d.date })}#appt-${it.id}`}>
+                        <span class="jr-witem__time">
+                          <bdi dir="ltr">{it.timeRange.split("–")[0]}</bdi>
+                        </span>{" "}
+                        <bdi class="jr-witem__name">{it.customerName}</bdi>
+                        <span class="jr-witem__svc">
+                          <bdi>{it.serviceName}</bdi>
+                        </span>
+                        {it.flag && (
+                          <span class="jr-flag jr-flag--sm">
+                            <span aria-hidden="true">!</span> {FLAG_TEXT[it.flag]}
+                          </span>
+                        )}
+                        {it.status !== "booked" && <span class="jr-status">{STATUS_TEXT[it.status]}</span>}
+                      </a>
+                    </li>
+                  ),
+                )}
+              </ol>
+            )}
+            <a class="link-action jr-wday__open" href={journalUrl({ ...q, view: "day", date: d.date })}>
+              ליום המלא<span class="visually-hidden"> – {WEEKDAY_NAMES[d.weekday]} {formatShortDate(d.date).split(" ")[1]}</span>{" "}
+              <span aria-hidden="true">←</span>
+            </a>
+          </details>
+        ))}
+      </div>
+    )
+  }
+</AdminLayout>
+
+<script is:inline>
+  // בדסקטופ השבוע מוצג כרשת של 7 עמודות – פותחים את כל הימים. במובייל הם נשארים מקופלים.
+  if (window.matchMedia("(min-width: 64rem)").matches)
+    document.querySelectorAll(".jr-wday").forEach(function (d) {
+      d.open = true;
+    });
+</script>
+
+<style>
+  .jr-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-4);
+  }
+  .jr-views {
+    display: inline-flex;
+    gap: var(--sp-2);
+  }
+  .jr-pill {
+    display: inline-grid;
+    place-items: center;
+    min-height: 44px;
+    min-width: 4.5rem;
+    padding: 0 var(--sp-4);
+    border-radius: var(--r-pill);
+    box-shadow: inset 0 0 0 1.5px var(--cream);
+    color: var(--cream);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .jr-pill[aria-current="page"] {
+    background: var(--ember);
+    color: var(--ember-ink);
+    box-shadow: none;
+  }
+  .jr-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  .jr-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-2) var(--sp-4);
+    margin-bottom: var(--sp-3);
+  }
+  .jr-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin: 0;
+  }
+  .jr-today {
+    display: inline-block;
+    margin-inline-start: var(--sp-2);
+    padding: 0 var(--sp-2);
+    border-radius: var(--r-pill);
+    background: var(--ember);
+    color: var(--ember-ink);
+    font-size: var(--fs-small);
+    font-weight: 700;
+    vertical-align: middle;
+  }
+  .jr-count {
+    color: var(--muted);
+    margin: 0;
+  }
+  .jr-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-5);
+  }
+  .jr-goto {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: center;
+  }
+  .jr-goto__input {
+    width: auto;
+    min-height: 44px;
+  }
+  .jr-toggle {
+    color: var(--cream);
+    font-size: var(--fs-small);
+  }
+  .jr-day {
+    max-width: none;
+    padding: var(--sp-5);
+  }
+  .jr-hours {
+    color: var(--muted);
+    font-size: var(--fs-small);
+    margin: 0 0 var(--sp-3);
+  }
+  .jr-empty {
+    margin: 0;
+  }
+  .jr-list,
+  .jr-wlist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .jr-appt {
+    display: grid;
+    grid-template-columns: 6.5rem 1fr auto;
+    gap: var(--sp-1) var(--sp-3);
+    align-items: start;
+    padding-block: var(--sp-4);
+    border-top: 1px solid var(--line);
+    scroll-margin-top: calc(var(--header-h) + var(--sp-4));
+  }
+  .jr-list > :first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .jr-time {
+    font-weight: 700;
+    margin: 0;
+  }
+  .jr-appt p {
+    margin: 0;
+  }
+  .jr-appt__name {
+    font-weight: 700;
+  }
+  .jr-appt__meta {
+    color: var(--muted);
+    font-size: var(--fs-small);
+  }
+  .jr-appt__phone a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ember);
+    font-weight: 600;
+    text-underline-offset: 0.2em;
+  }
+  .jr-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  /* סימון "מחוץ לשעות": טקסט + מסגרת מקווקוות + סימן, לא רק צבע */
+  .jr-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0 var(--sp-2);
+    border: 1.5px dashed var(--ember);
+    border-radius: var(--r-pill);
+    color: var(--ember);
+    font-size: var(--fs-small);
+    font-weight: 700;
+  }
+  .jr-flag--sm {
+    font-size: var(--fs-label);
+  }
+  .jr-status {
+    color: var(--muted);
+    font-size: var(--fs-small);
+    font-weight: 600;
+  }
+  .jr-appt.is-flagged {
+    border-inline-start: 3px solid var(--ember);
+    padding-inline-start: var(--sp-3);
+  }
+  .jr-appt.is-past .jr-appt__name,
+  .jr-appt.is-past .jr-time {
+    color: var(--muted);
+  }
+  .jr-appt.is-cancelled .jr-appt__name,
+  .jr-appt.is-cancelled .jr-time,
+  .jr-witem.is-cancelled .jr-witem__name {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .jr-nowrap,
+  .jr-appt__phone a {
+    white-space: nowrap;
+  }
+  .jr-wblock {
+    padding: var(--sp-2) var(--sp-3);
+    margin-block: var(--sp-2);
+    border-radius: var(--r-field);
+    background: repeating-linear-gradient(-45deg, var(--surface-2) 0 8px, transparent 8px 16px);
+    color: var(--muted);
+    font-size: var(--fs-small);
+  }
+  .jr-wblock bdi {
+    white-space: nowrap;
+  }
+  .jr-block {
+    display: flex;
+    gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+    margin-block: var(--sp-2);
+    border-radius: var(--r-field);
+    background: repeating-linear-gradient(-45deg, var(--surface-2) 0 8px, transparent 8px 16px);
+    color: var(--muted);
+    font-size: var(--fs-small);
+  }
+  .jr-block .jr-time {
+    min-width: 6.5rem;
+    font-weight: 600;
+  }
+  @media (max-width: 29.99rem) {
+    .jr-appt {
+      grid-template-columns: 1fr auto;
+    }
+    .jr-time {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* ---------- שבוע ---------- */
+  .jr-week {
+    display: grid;
+    gap: var(--sp-3);
+  }
+  .jr-wday {
+    max-width: none;
+    padding: 0;
+  }
+  .jr-wday.is-today {
+    box-shadow: inset 0 0 0 2px var(--ember);
+  }
+  .jr-wday__sum {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--sp-3);
+    min-height: 56px;
+    padding: var(--sp-3) var(--sp-4);
+    cursor: pointer;
+    list-style: none;
+    font-weight: 700;
+  }
+  .jr-wday__sum::-webkit-details-marker {
+    display: none;
+  }
+  .jr-wday__sum::after {
+    content: "▾";
+    color: var(--muted);
+  }
+  .jr-wday[open] > .jr-wday__sum::after {
+    content: "▴";
+  }
+  .jr-wday__name {
+    flex: 1;
+  }
+  .jr-wday__count {
+    color: var(--muted);
+    font-weight: 500;
+    font-size: var(--fs-small);
+  }
+  .jr-wday.is-past .jr-wday__name {
+    color: var(--muted);
+  }
+  .jr-wlist {
+    padding: 0 var(--sp-4);
+  }
+  .jr-witem a {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--sp-2);
+    min-height: 44px;
+    padding-block: var(--sp-2);
+    border-top: 1px solid var(--line);
+    color: var(--cream);
+    text-decoration: none;
+  }
+  .jr-witem a:hover .jr-witem__name {
+    text-decoration: underline;
+  }
+  .jr-witem__time {
+    font-weight: 700;
+  }
+  .jr-witem__name {
+    font-weight: 600;
+  }
+  .jr-witem__svc {
+    color: var(--muted);
+    font-size: var(--fs-small);
+  }
+  .jr-witem.is-past a {
+    color: var(--muted);
+  }
+  .jr-witem.is-flagged .jr-witem__time {
+    color: var(--ember);
+  }
+  .jr-wday__open {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    padding: 0 var(--sp-4) var(--sp-2);
+    color: var(--cream);
+    font-size: var(--fs-small);
+  }
+  @media (min-width: 64rem) {
+    .jr-week {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: var(--sp-2);
+      align-items: start;
+    }
+    .jr-wday__sum {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+      padding: var(--sp-3);
+      cursor: default;
+    }
+    .jr-wday__sum::after {
+      display: none;
+    }
+    .jr-wlist {
+      padding: 0 var(--sp-3);
+    }
+    .jr-witem a {
+      flex-direction: column;
+      gap: 0;
+    }
+    .jr-wday__open {
+      padding-inline: var(--sp-3);
+    }
+  }
+</style>

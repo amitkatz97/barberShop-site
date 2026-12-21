@@ -227,6 +227,23 @@ describe("Web Push אמיתי מול fetch מדומה (barberDeps)", () => {
     ]);
   });
 
+  it("מנוי במסד עם endpoint לא מורשה: לא נשלח, נמחק כמו 410, ועוברים למייל", async () => {
+    await realSub("https://evil.example/push/1");
+    await realSub(E(2));
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 201 }));
+    const env = { DB: d1, NOTIFY_MODE: "mock", NOTIFY_EMAIL: "barber@example.com", ...(await vapidEnv()) };
+    const r = await sendBarberNotification(env, newBookingMessage(D), { fetchImpl: fetchImpl as never });
+    expect(r).toEqual({ pushSent: 1, pushFailed: 0, removed: 1, email: "not_needed" });
+    expect(fetchImpl.mock.calls.map((c) => (c as unknown[])[0])).toEqual([E(2)]);
+    expect(raw.prepare("SELECT endpoint FROM push_subscriptions").all()).toEqual([{ endpoint: E(2) }]);
+    expect(raw.prepare("SELECT error FROM notification_outbox WHERE status = 'failed'").all()).toEqual([{ error: "gone (endpoint not allowed)" }]);
+    // רק מנוי לא מורשה → אין push שנמסר → מייל
+    raw.prepare("DELETE FROM push_subscriptions").run();
+    await realSub("https://evil.example/push/2");
+    const r2 = await sendBarberNotification(env, newBookingMessage(D), { fetchImpl: fetchImpl as never });
+    expect(r2).toMatchObject({ pushSent: 0, removed: 1, email: "sent" });
+  });
+
   it("NOTIFY_EMAIL לא תקין נחשב כלא מוגדר; שגיאה לא נזרקת החוצה", async () => {
     expect(barberDeps({ DB: d1, NOTIFY_EMAIL: "not-an-email" }).emailTo).toBeNull();
     const broken = { DB: { prepare: () => { throw new Error("db down"); } } as unknown as D1Database, VAPID_PUBLIC_KEY: "x" };

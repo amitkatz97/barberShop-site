@@ -191,6 +191,9 @@ export async function sendWebPush(
     timeoutMs?: number;
   } = {},
 ): Promise<PushSendResult> {
+  // גם בזמן השליחה (לא רק ברישום): endpoint מחוץ לרשימה – למשל שורה ישנה או שהוכנסה ישירות למסד –
+  // לא נשלח לעולם, ומטופל כמו 410 (המנוי נמחק). כך אין בקשה מהשרת לכתובת שרירותית (SSRF).
+  if (!isAllowedEndpoint(sub.endpoint)) return { outcome: "gone", status: null };
   const body = await encryptPayload(sub, enc.encode(payload));
   const jwt = await vapidJwt(sub.endpoint, vapid, opts.now);
   const headers: Record<string, string> = {

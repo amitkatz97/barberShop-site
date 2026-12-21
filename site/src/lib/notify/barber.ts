@@ -226,7 +226,7 @@ export async function notifyBarber(deps: BarberNotifyDeps, msg: BarberMessage): 
           recipient: `subscription:${s.id}`,
           body: tag,
           status: r.ok ? "sent" : "failed",
-          error: r.ok ? null : r.gone ? `gone (${r.status})` : `HTTP ${r.status ?? "network error"}`,
+          error: r.ok ? null : r.gone ? `gone (${r.status ?? "endpoint not allowed"})` : `HTTP ${r.status ?? "network error"}`,
         });
       }),
     );
