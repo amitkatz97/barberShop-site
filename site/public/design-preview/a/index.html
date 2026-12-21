@@ -56,13 +56,22 @@ a{color:inherit}
    כשה-stage נגמר, התמונה "משתחררת" ונגללת למעלה – סוף פרק. */
 .stage{position:relative;view-timeline:--stage block}
 .stage__media{position:sticky;top:0;height:var(--stage-h);overflow:hidden;z-index:0}
+.stage__media picture{display:contents}
 .stage__media img{width:100%;height:100%;object-fit:cover;display:block}
 .stage__media::after{content:"";position:absolute;inset:0;
-  background:linear-gradient(to top, rgba(15,13,11,.92) 0%, rgba(15,13,11,.55) 45%, rgba(15,13,11,.35) 100%)}
+  background:linear-gradient(to top, rgba(15,13,11,.96) 0%, rgba(15,13,11,.8) 55%, rgba(15,13,11,.5) 100%)}
+@media (min-width:48rem){
+  /* בדסקטופ הטקסט בצד ימין: גרדיאנט צדדי נוסף מתחתיו */
+  /* בסטוק הזה המנורות בצד ימין, מאחורי הכותרת – הופכים את התמונה. בצילום אמיתי: לצלם עם צד ימין רגוע */
+  .stage--hero .stage__media img{scale:-1 1}
+  .stage__media::after{background:
+    linear-gradient(to left, rgba(15,13,11,.94) 0%, rgba(15,13,11,.82) 45%, rgba(15,13,11,0) 85%),
+    linear-gradient(to top, rgba(15,13,11,.9) 0%, rgba(15,13,11,.5) 50%, rgba(15,13,11,.45) 100%)}
+}
 .stage__content{position:relative;z-index:1;margin-top:calc(var(--stage-h) * -1)}
 
 /* hero – פרק ראשון */
-.hero{min-height:var(--stage-h);display:flex;flex-direction:column;justify-content:flex-end;padding-block:7rem 3.5rem}
+.hero{text-shadow:0 2px 18px rgba(0,0,0,.55);min-height:var(--stage-h);display:flex;flex-direction:column;justify-content:flex-end;padding-block:7rem 3.5rem}
 .eyebrow{font:600 .8rem/1 var(--body);letter-spacing:.2em;color:var(--ember);margin:0 0 1rem}
 .hero h1{font:900 clamp(3rem, 14vw, 8.5rem)/.92 var(--display);letter-spacing:-.02em;margin:0;text-wrap:balance}
 .hero h1 em{font-style:normal;color:var(--ember)}
@@ -143,10 +152,13 @@ footer a{color:var(--cream)}
 
 <main id="main">
   <!-- פרק 1: תמונה קבועה + פתיח + "על המספרה" -->
-  <section class="stage" aria-label="פתיח">
+  <section class="stage stage--hero" aria-label="פתיח">
     <div class="stage__media">
-      <!-- להחליף בצילום אמיתי: קובי ליד הכיסא, אור חלון חם. AVIF/WebP, 1600px לאורך -->
-      <img src="scene-chair.svg" alt="" width="1200" height="1600">
+      <!-- סטוק זמני (Unsplash). להחליף בצילום אמיתי: הכיסא של קובי באור חם -->
+      <picture>
+        <source media="(max-width: 47.99rem)" srcset="img/chair-m.webp" width="720" height="1280">
+        <img src="img/chair-1600.webp" alt="" width="1600" height="1067" fetchpriority="high">
+      </picture>
     </div>
     <div class="stage__content">
       <div class="wrap hero">
@@ -190,8 +202,11 @@ footer a{color:var(--cream)}
   <!-- פרק 2: תמונה קבועה שנייה + איך מגיעים -->
   <section class="stage visit" id="visit" aria-label="איך מגיעים">
     <div class="stage__media">
-      <!-- להחליף בצילום אמיתי: הכלים של קובי על משטח העבודה / חזית המספרה -->
-      <img src="scene-tools.svg" alt="" width="1200" height="1600" loading="lazy">
+      <!-- סטוק זמני (Unsplash). להחליף בצילום אמיתי: פנים המספרה בהרב קוק 6 -->
+      <picture>
+        <source media="(max-width: 47.99rem)" srcset="img/interior-m.webp" width="720" height="1280">
+        <img src="img/interior-1600.webp" alt="" width="1600" height="1063" loading="lazy">
+      </picture>
     </div>
     <div class="stage__content">
       <div class="wrap float">
