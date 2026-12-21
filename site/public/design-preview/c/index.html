@@ -53,7 +53,8 @@ a{color:inherit}
 .hero .lead mark{background:var(--lime);color:var(--ink);padding:0 .2em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .hero .sub{margin:0 0 1.5rem;color:var(--grey);max-width:34ch}
 .hero .art{border:var(--rule);aspect-ratio:1;overflow:hidden;max-height:24rem}
-.hero .art img{width:100%;height:100%;object-fit:cover;display:block}
+.hero .art{background:var(--lime);position:relative}
+.hero .art img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1) contrast(1.15);mix-blend-mode:multiply}
 @media (min-width:56rem){.hero .grid{grid-template-columns:1.2fr 1fr;align-items:end}}
 
 /* פס רץ – דקורטיבי בלבד */
@@ -136,8 +137,8 @@ footer{padding-block:1.5rem 7rem;display:flex;flex-wrap:wrap;justify-content:spa
         <p class="sub">קובעים תור בדקה, מהטלפון. בוחרים תספורת, יום ושעה – וזהו.</p>
         <a class="cta" href="#">קבע תור עכשיו ←</a>
       </div>
-      <!-- להחליף בצילום שחור-לבן (או דואוטון ליים) של קובי בעבודה, ריבוע -->
-      <div class="art"><img src="razor.svg" alt="" width="800" height="800"></div>
+      <!-- סטוק זמני (Unsplash), שחור-לבן. להחליף בצילום של קובי בעבודה, ריבוע -->
+      <div class="art"><img src="img/trim.webp" alt="" width="800" height="800"></div>
     </div>
   </section>
 
