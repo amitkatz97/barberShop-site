@@ -2,13 +2,13 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Stage from "../components/Stage.astro";
 import ServicesLive from "../components/ServicesLive.astro";
+import OpeningHours from "../components/OpeningHours.astro";
 import Gallery from "../components/Gallery.astro";
 import {
   business,
   fullAddress,
   navigationLinks,
   contactLinks,
-  hoursPlaceholder,
   heroText,
   aboutTitle,
   aboutText,
@@ -107,7 +107,12 @@ const schema = {
           </div>
           <div>
             <dt>שעות</dt>
-            <dd>{hoursPlaceholder}</dd>
+            <dd>
+              <!-- מהזמינות שהספר הגדיר (F7), נטען מהשרת אחרי שהדף מוצג -->
+              <OpeningHours server:defer>
+                <span slot="fallback">השעות הפנויות – בעמוד <a href="/book">קביעת התור</a></span>
+              </OpeningHours>
+            </dd>
           </div>
           <div>
             <dt>טלפון</dt>

@@ -39,6 +39,11 @@ describe("דף הבית נבנה", () => {
     expect(html).not.toContain("טוען את סוגי התספורת");
   });
 
+  it("שעות הפתיחה נטענות מהזמינות במסד (server island), לא כטקסט קבוע", () => {
+    expect(html).toContain("/_server-islands/OpeningHours");
+    expect(html).not.toContain("שעות הפתיחה יתעדכנו בקרוב"); // הטקסט הזמני רק מהשרת, כשאין שעות
+  });
+
   it("כתובת, טלפון זמני וכפתורי חיוג/וואטסאפ לא פעילים", () => {
     expect(html).toContain("הרב קוק 6, טבריה");
     expect(html).toContain("הטלפון יתעדכן בקרוב");

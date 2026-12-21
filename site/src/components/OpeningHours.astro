@@ -1,0 +1,56 @@
+---
+/**
+ * שעות הפתיחה בדף הבית, מהזמינות שהספר הגדיר (F1: "שעות הפתיחה מוצגות לפי הזמינות שהספר הגדיר"; F7).
+ * נטען כ-server island (server:defer), בלי מטמון – שינוי באדמין מופיע מיד, ודף הבית נשאר סטטי.
+ */
+import { getDb } from "../lib/db";
+import { loadWeekly } from "../lib/availability-admin";
+import { openingHoursSummary, type HoursLine } from "../lib/availability";
+import { hoursPlaceholder } from "../config/business";
+
+Astro.response.headers.set("Cache-Control", "no-store");
+
+let lines: HoursLine[] | null = null;
+try {
+  lines = openingHoursSummary(await loadWeekly(getDb()));
+} catch (err) {
+  console.error("hours island: failed to load weekly hours", err);
+}
+---
+
+{
+  lines ? (
+    <ul class="hours" role="list">
+      {lines.map((l) => (
+        <li class:list={["hours__line", { "hours__line--closed": l.closed }]}>
+          <span class="hours__days">{l.days}</span>
+          <bdi class="hours__time">{l.hours}</bdi>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <>{hoursPlaceholder}</>
+  )
+}
+
+<style>
+  .hours {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--sp-1);
+  }
+  .hours__line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--sp-3);
+  }
+  .hours__days {
+    min-width: 3.5rem;
+    font-weight: 600;
+  }
+  .hours__line--closed .hours__time {
+    color: var(--muted);
+  }
+</style>
