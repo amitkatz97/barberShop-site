@@ -6,7 +6,7 @@
 |---|---|
 | 0. קליטה | ✅ הושלם – docs/brief.md |
 | 1. אפיון | ✅ גרסה 1.0 אושרה (שער 1) – docs/requirements.md |
-| 2. תכנון + שלד ב-staging | 🟡 השלד מוכן ונבדק מקומית (15/15 בדיקות). staging ממתין לחשבון Cloudflare. **ממתין לשער 2 (אישור כיוון עיצובי)** – docs/screenshots/ |
+| 2. תכנון + שלד ב-staging | 🟡 השלד באוויר ב-staging: https://kobi-toledano-site-staging.amitkatz97.workers.dev (נפרס מ-GitHub Actions, נבדק 2026-12-21). **ממתין לשער 2 (אישור כיוון עיצובי)** – docs/screenshots/staging-home-*.png |
 | 3. פיתוח | ⏸ |
 | 4. בדיקות סוף | ⏸ |
 | 5. עלייה לאוויר | ⏸ |
@@ -25,6 +25,6 @@
 10. F1 דף בית (תוכן סופי; לוגו, תמונות וטלפון זמניים עד שיגיעו)
 
 ## חסמים
-- פריסה ל-staging: עוברת ל-GitHub Actions (`.github/workflows/deploy-staging.yml`). ממתין לבעלים: להוסיף סוד בריפו בשם `CLOUDFLARE_API_TOKEN` – ראו docs/deployment.md.
+- פריסה ל-staging: אוטומטית מ-GitHub Actions (`.github/workflows/deploy-staging.yml`) בכל push לענף העבודה. הסוד `CLOUDFLARE_API_TOKEN` הוגדר בריפו.
 - טקסט "על המספרה" זמני – צריך טקסט מהבעלים (לא חוסם).
 - לא חוסם עכשיו: טלפון, לוגו ותמונות (חוסם רק עלייה לאוויר); ספק SMS ודומיין (שער 3).

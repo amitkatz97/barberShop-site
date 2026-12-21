@@ -1,6 +1,6 @@
 # פריסה – קובי טולדנו עיצוב שיער
 
-נכתב על ידי DevOps. עודכן: 2026-12-13 (פריסת staging דרך GitHub Actions).
+נכתב על ידי DevOps. עודכן: 2026-12-21 (staging באוויר).
 
 אין כאן סודות. מפתחות API נשמרים רק כסודות בפלטפורמה של Cloudflare, ולא בקוד, בצ'אט או במסמכים.
 
@@ -9,7 +9,7 @@
 | סביבה | מצב | כתובת |
 |---|---|---|
 | מקומית | עובדת (dev + preview + D1 מקומי) | http://localhost:4321 |
-| staging | מסד D1 נוצר והמיגרציות רצו. **ה-Worker ייפרס דרך GitHub Actions** (ראו "פריסת staging דרך GitHub Actions"). עדיין לא נפרס: ממתין לסוד בריפו | תהיה `https://kobi-toledano-site-staging.amitkatz97.workers.dev` |
+| staging | **באוויר.** נפרס מ-GitHub Actions (ריצה 50804121770, 2026-12-21). D1 מחובר | `https://kobi-toledano-site-staging.amitkatz97.workers.dev` |
 | production | לא קיימת. רק אחרי שער 3 ובאישור הבעלים | תיקבע עם הדומיין |
 
 ## הסטאק בפועל (ומה השתנה מול "Pages")
@@ -221,3 +221,15 @@ curl https://<כתובת workers.dev>/api/health
 3. חיבור הדומיין ותעודת HTTPS (אוטומטית ב-Cloudflare).
 4. בדיקת עשן: דף הבית נטען, הזמנת תור מקצה לקצה, HTTPS תקין ו-sitemap נגיש.
 5. חזרה אחורה: חזרה לגרסה קודמת של ה-Worker. אם הדומיין נשבר, מנתקים אותו מה-Worker, ו-staging ממשיך לעבוד.
+
+### בדיקת staging חי (2026-12-21)
+| בדיקה | תוצאה |
+|---|---|
+| `/` | 200, `meta robots: noindex, nofollow` |
+| `/book/`, `/my/`, `/accessibility/`, `/privacy/` | 200 (בלי `/` בסוף: הפניה 307 ל-`/` בסוף) |
+| `/admin` | 200, גם כותרת `X-Robots-Tag: noindex` |
+| `/api/health` | `{"ok":true,"env":"staging","db":"ok","schema":"ok"}` |
+| `/robots.txt` | `Disallow: /` |
+| דף לא קיים | 404 עם noindex |
+
+הערה לעתיד: כותרת `X-Robots-Tag` מוחזרת רק מ-routes של השרת, לא מדפים סטטיים. ב-staging זה מכוסה ע"י robots.txt + meta. צילומי מסך: `docs/screenshots/staging-home-{mobile,desktop}.png`.
