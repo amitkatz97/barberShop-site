@@ -1,70 +1,67 @@
 ---
-import { business, fullAddress, contactLinks } from "../config/business";
-const contact = contactLinks();
+import { business, fullAddress } from "../config/business";
 const year = new Date().getFullYear();
 ---
 
 <footer class="site-footer">
-  <div class="container site-footer__inner">
-    <div>
-      <p class="site-footer__name">{business.name}</p>
-      <address class="site-footer__address">
-        {fullAddress}
-        <br />
-        {contact.hasPhone ? <a href={contact.tel!}>{contact.display}</a> : <span class="muted">{contact.display}</span>}
-      </address>
+  <div class="wrap site-footer__inner">
+    <div class="site-footer__name">
+      © {year} {business.name} · <address>{fullAddress}</address>
     </div>
     <nav aria-label="קישורים בתחתית">
       <ul class="site-footer__links">
-        <li><a href="/book">קבע תור</a></li>
-        <li><a href="/my">התור שלי</a></li>
         <li><a href="/accessibility">הצהרת נגישות</a></li>
         <li><a href="/privacy">מדיניות פרטיות</a></li>
       </ul>
     </nav>
   </div>
-  <p class="container site-footer__copy muted">© {year} {business.name}</p>
 </footer>
 
 <style>
   .site-footer {
-    background: #0c0d0e;
-    border-top: 1px solid var(--border);
-    padding-block: 32px 20px;
-    font-size: 0.95rem;
+    position: relative;
+    z-index: 2;
+    background: var(--night);
+    border-top: 1px solid var(--line);
+    padding-block: var(--sp-10);
+    color: var(--muted);
+    font-size: var(--fs-small);
+  }
+  /* מקום לכפתור הצף במובייל, כדי שלא יסתיר את התחתית */
+  :global(body.has-dock) .site-footer {
+    padding-bottom: 7rem;
+  }
+  @media (min-width: 48rem) {
+    :global(body.has-dock) .site-footer {
+      padding-bottom: var(--sp-10);
+    }
   }
   .site-footer__inner {
-    display: grid;
-    gap: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2) var(--sp-6);
   }
   .site-footer__name {
-    font-weight: 700;
-    margin: 0 0 4px;
+    margin: 0;
   }
-  .site-footer__address {
-    font-style: normal;
+  .site-footer__name address {
+    display: inline;
   }
   .site-footer__links {
     list-style: none;
-    padding: 0;
     margin: 0;
+    padding: 0;
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 20px;
+    gap: 0 var(--sp-6);
   }
   .site-footer__links a {
-    color: var(--text);
-    display: inline-block;
-    padding-block: 6px;
-  }
-  .site-footer__copy {
-    margin-top: 16px;
-    font-size: 0.85rem;
-  }
-  @media (min-width: 768px) {
-    .site-footer__inner {
-      grid-template-columns: 1fr auto;
-      align-items: start;
-    }
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--cream);
+    text-underline-offset: 0.25em;
   }
 </style>

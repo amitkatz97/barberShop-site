@@ -1,37 +1,73 @@
 ---
+/**
+ * גלריה (design.md 5.1): 6 תמונות ריבועיות.
+ * מובייל: פס גלילה אופקי עם scroll-snap. מ-48rem: רשת 3×2.
+ * הפס ניתן לגלילה במקלדת (tabindex=0 + שם נגיש), בלי JavaScript.
+ */
 import { images } from "../config/images";
+
+interface Props {
+  labelledby: string;
+}
+const { labelledby } = Astro.props;
 ---
 
-<ul class="gallery" role="list">
-  {
-    images.gallery.map((img) => (
-      <li>
-        <img src={img.src} alt={img.alt} width={img.width} height={img.height} loading="lazy" decoding="async" />
-      </li>
-    ))
-  }
-</ul>
+<div class="gallery" role="region" aria-labelledby={labelledby} tabindex="0">
+  <ul class="gallery__list" role="list">
+    {
+      images.gallery.map((img) => (
+        <li>
+          <img src={img.src} alt={img.alt} width={img.width} height={img.height} loading="lazy" decoding="async" />
+        </li>
+      ))
+    }
+  </ul>
+</div>
 
 <style>
   .gallery {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    /* הפס יוצא עד קצה המסך במובייל */
+    margin-inline: calc(var(--gutter) * -1);
+    padding-inline: var(--gutter);
+    padding-block: var(--sp-1);
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: thin;
+    scrollbar-color: var(--field-line) transparent;
+  }
+  .gallery__list {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
+    display: flex;
+    gap: var(--sp-3);
+  }
+  .gallery__list li {
+    flex: none;
+    width: 78vw;
+    scroll-snap-align: start;
   }
   .gallery img {
     width: 100%;
     aspect-ratio: 1;
     object-fit: cover;
-    border-radius: 10px;
-    background: var(--surface-2);
+    border-radius: var(--r-card);
+    background: var(--surface);
   }
-  @media (min-width: 768px) {
+  @media (min-width: 48rem) {
     .gallery {
+      overflow: visible;
+      margin-inline: 0;
+      padding: 0;
+    }
+    .gallery__list {
+      display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
+    }
+    .gallery__list li {
+      width: auto;
     }
   }
 </style>

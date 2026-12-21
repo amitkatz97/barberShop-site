@@ -1,21 +1,121 @@
-/* עיצוב זמני לשער 2: נקי, רקע כהה, צבע מבטא אחד. כשיגיע לוגו, מתאימים רק את המשתנים כאן. */
-:root {
-  --bg: #111214;
-  --surface: #1a1c1f;
-  --surface-2: #222529;
-  --border: #2e3136;
-  --text: #f3f1ec;
-  --muted: #b9b3a8;
-  --accent: #d4a24c;
-  --accent-strong: #e7b863;
-  --on-accent: #141414;
-  --radius: 14px;
-  --header-h: 64px;
-  --maxw: 1120px;
-  --font: system-ui, -apple-system, "Segoe UI", "Noto Sans Hebrew", "Arial Hebrew", Arial, sans-serif;
-  color-scheme: dark;
+/*
+ * מערכת העיצוב – כיוון א׳ "סצנה". מקור האמת: docs/design.md.
+ * ה-tokens בסעיף 1 מועתקים כמו שהם. כל שינוי עיצובי עובר קודם דרך design.md.
+ */
+
+/* ===================== פונטים (אחסון עצמי, SIL OFL 1.1) =====================
+   גרסה וריאבילית אחת לכל פונט, hebrew + latin בלבד. ה-latin נטען רק כשצריך (unicode-range).
+   preload לקבצי ה-hebrew נמצא ב-BaseLayout. */
+@font-face {
+  font-family: "Frank Ruhl Libre";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url(/fonts/FrankRuhlLibre-hebrew-400-900.woff2) format("woff2");
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: "Frank Ruhl Libre";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url(/fonts/FrankRuhlLibre-latin-400-900.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Heebo";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url(/fonts/Heebo-hebrew-300-800.woff2) format("woff2");
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: "Heebo";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url(/fonts/Heebo-latin-300-800.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* ===================== Design tokens (design.md, סעיף 1) ===================== */
+:root {
+  color-scheme: dark;
+
+  /* ---------- צבעים ---------- */
+  --night:      #0f0d0b;  /* רקע הדף */
+  --surface:    #1a1512;  /* כרטיסים, שדות, אזורים */
+  --surface-2:  #241d18;  /* hover על משטח, שורה נבחרת */
+  --cream:      #f3ebdd;  /* טקסט ראשי        16.4:1 על night · 14.0:1 על surface-2 */
+  --muted:      #c9bba6;  /* טקסט משני        10.3:1 על night ·  9.6:1 על surface */
+  --ember:      #e8893a;  /* צבע מותג          7.4:1 על night ·  7.0:1 על surface */
+  --ember-hover:#f19a50;  /*                   8.8:1 על night */
+  --ember-ink:  #1a0e05;  /* טקסט על ember     7.3:1 · על ember-hover 8.6:1 */
+  --field-line: #8a7c6a;  /* גבול שדה (לא-טקסט, נדרש 3:1)  4.5:1 על surface */
+  --line:       rgba(243, 235, 221, .16);  /* קווי הפרדה דקורטיביים בלבד */
+  --disabled:   #7d7366;  /* טקסט מושבת (פטור מ-AA, עדיין 3.9:1) */
+
+  --danger:     #ff8a7a;  /* טקסט שגיאה         8.5:1 על night · 7.9:1 על surface */
+  --danger-bg:  #3a1512;  /* רקע הודעת שגיאה (cream עליו 13.7:1) */
+  --success:    #8fd49a;  /* טקסט הצלחה        11.1:1 על night */
+  --success-bg: #14301c;  /* רקע הודעת הצלחה (cream עליו 12.1:1) */
+  --info:       #9cc3ff;  /* מידע               10.1:1 על surface */
+
+  /* שכבות מעל צילומים – לא לשנות בלי למדוד ניגודיות מחדש (סעיף 4) */
+  --scrim-mobile: linear-gradient(to top, rgba(15,13,11,.96) 0%, rgba(15,13,11,.80) 55%, rgba(15,13,11,.50) 100%);
+  --scrim-desktop:
+    linear-gradient(to left, rgba(15,13,11,.94) 0%, rgba(15,13,11,.82) 45%, rgba(15,13,11,0) 85%),
+    linear-gradient(to top,  rgba(15,13,11,.90) 0%, rgba(15,13,11,.50) 50%, rgba(15,13,11,.45) 100%);
+  --card-glass: rgba(15, 13, 11, .78);   /* כרטיס מעל צילום, עם blur(6px) */
+
+  /* ---------- פונטים ---------- */
+  --font-display: "Frank Ruhl Libre", "David Libre", "Times New Roman", serif;
+  --font-body:    "Heebo", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+
+  /* ---------- גדלים (mobile-first, fluid) ---------- */
+  --fs-hero:   clamp(3rem, 14vw, 8.5rem);    /* H1 בפתיח, display 900, lh .92, ls -.02em */
+  --fs-h1:     clamp(2.25rem, 8vw, 4.5rem);  /* H1 בדפים פנימיים / H2 של אזור, display 800, lh 1 */
+  --fs-h2:     clamp(2rem, 7vw, 3.25rem);    /* כותרת כרטיס, display 800, lh 1.05 */
+  --fs-h3:     clamp(1.5rem, 5vw, 2.25rem);  /* שם שירות, display 700, lh 1.1 */
+  --fs-lead:   clamp(1.125rem, 2.6vw, 1.35rem); /* body 400 */
+  --fs-body:   1.0625rem;                    /* 17px, body 400, lh 1.7 */
+  --fs-small:  .9375rem;                     /* 15px, body 400/500 */
+  --fs-label:  .8125rem;                     /* 13px, body 600, ls .18em – תוויות "על המספרה", "כתובת" */
+  --fs-num:    1.75rem;                      /* מספרים (45 דקות), body 700 */
+
+  /* ---------- מרווחים (בסיס 4px) ---------- */
+  --sp-1: .25rem; --sp-2: .5rem; --sp-3: .75rem; --sp-4: 1rem; --sp-5: 1.25rem;
+  --sp-6: 1.5rem; --sp-8: 2rem;  --sp-10: 2.5rem; --sp-12: 3rem; --sp-16: 4rem; --sp-24: 6rem;
+  --gutter: 1.25rem;                         /* שוליים צדדיים במובייל */
+  --maxw: 72rem;                             /* רוחב תוכן מקסימלי */
+  --maxw-text: 40rem;                        /* טקסט רציף (דפי מידע) */
+
+  /* ---------- רדיוסים ---------- */
+  --r-pill: 999px;   /* כפתורים, צ'יפים */
+  --r-card: 1.5rem;  /* כרטיסים */
+  --r-field: .75rem; /* שדות טופס */
+  --r-sm: .5rem;     /* focus ring, תגיות קטנות */
+
+  /* ---------- צללים ---------- */
+  --shadow-dock: 0 10px 30px rgba(0, 0, 0, .45);  /* כפתור צף בתחתית */
+  --shadow-pop:  0 16px 40px rgba(0, 0, 0, .55);  /* חלונות קופצים / תפריט */
+
+  /* ---------- גבהים ---------- */
+  --header-h: 64px;
+  --tap: 48px;        /* גובה מינימלי לכל יעד לחיצה */
+  --stage-h: 100vh;   /* גובה "פרק" עם תמונה קבועה; מוחלף ב-lvh למטה */
+
+  /* ---------- תנועה ---------- */
+  --dur-fast: 150ms;  /* צבע, רקע */
+  --dur: 200ms;       /* hover, הרמה קלה */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+@supports (height: 100lvh) { :root { --stage-h: 100lvh; } }
+
+/* ===================== בסיס ===================== */
 *,
 *::before,
 *::after {
@@ -24,8 +124,9 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: calc(var(--header-h) + 12px);
+  scroll-padding-top: calc(var(--header-h) + var(--sp-4));
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -34,13 +135,17 @@ html {
   }
 }
 
+/* שימו לב: אסור overflow: hidden/auto על body או main – זה שובר את ה-sticky של הפרקים (design.md, סעיף 4). */
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
-  font-size: 1rem;
-  line-height: 1.6;
+  background: var(--night);
+  color: var(--cream);
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  font-weight: 400;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 img {
@@ -50,100 +155,62 @@ img {
 }
 
 a {
-  color: var(--accent-strong);
+  color: inherit;
 }
 
 h1,
 h2,
 h3 {
-  line-height: 1.2;
-  margin: 0 0 0.5em;
+  font-family: var(--font-display);
+  font-style: normal;
+  margin: 0 0 var(--sp-4);
+  text-wrap: balance;
+}
+h1 {
+  font-size: var(--fs-h1);
+  font-weight: 800;
+  line-height: 1;
+}
+h2 {
+  font-size: var(--fs-h2);
+  font-weight: 800;
+  line-height: 1.05;
+}
+h3 {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.1;
 }
 
-h2 {
-  font-size: clamp(1.5rem, 4vw, 2rem);
+/* אין italic אמיתי ב-Frank Ruhl Libre: הדגשה = צבע או משקל. */
+em,
+i {
+  font-style: normal;
+}
+
+p {
+  margin: 0 0 var(--sp-4);
+}
+
+address {
+  font-style: normal;
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent-strong);
+  outline: 3px solid var(--ember);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: var(--r-sm);
 }
 
-.container {
-  width: 100%;
-  max-width: var(--maxw);
+/* main מקבל פוקוס רק דרך קישור הדילוג; אין צורך בטבעת סביב כל הדף. */
+main:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ===================== עזרים ===================== */
+.wrap {
+  width: min(100% - 2 * var(--gutter), var(--maxw));
   margin-inline: auto;
-  padding-inline: 16px;
-}
-
-.section {
-  padding-block: 56px;
-}
-
-.section--alt {
-  background: var(--surface);
-}
-
-.eyebrow {
-  color: var(--accent);
-  font-weight: 600;
-  font-size: 0.9rem;
-  letter-spacing: 0.02em;
-  margin: 0 0 6px;
-}
-
-.muted {
-  color: var(--muted);
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 22px;
-  border-radius: 999px;
-  border: 2px solid transparent;
-  font: inherit;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
-}
-
-.btn--primary {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.btn--primary:hover {
-  background: var(--accent-strong);
-}
-
-.btn--ghost {
-  background: transparent;
-  color: var(--text);
-  border-color: var(--border);
-}
-
-.btn--ghost:hover {
-  border-color: var(--accent);
-}
-
-.btn--small {
-  min-height: 40px;
-  padding: 0 16px;
-  font-size: 0.95rem;
-}
-
-.btn[disabled],
-.btn[aria-disabled="true"] {
-  background: var(--surface-2);
-  color: var(--muted);
-  border-color: var(--border);
-  cursor: not-allowed;
 }
 
 .visually-hidden {
@@ -160,29 +227,657 @@ h2 {
 
 .skip-link {
   position: absolute;
-  inset-inline-start: 12px;
-  top: -100px;
+  inset-inline-start: var(--sp-4);
+  top: -6rem;
   z-index: 100;
-  background: var(--accent);
-  color: var(--on-accent);
-  padding: 10px 16px;
-  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--sp-5);
+  border-radius: var(--r-pill);
+  background: var(--ember);
+  color: var(--ember-ink);
   font-weight: 700;
+  text-decoration: none;
 }
-
 .skip-link:focus {
-  top: 12px;
+  top: max(var(--sp-4), env(safe-area-inset-top));
 }
 
-.placeholder-page {
-  padding-block: 48px 80px;
-  min-height: 50vh;
+/* תווית קטנה מעל כותרת ("על המספרה", "כתובת") */
+.eyebrow {
+  font-family: var(--font-body);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: .18em;
+  line-height: 1.4;
+  color: var(--ember);
+  margin: 0 0 var(--sp-4);
 }
 
-.placeholder-note {
+.muted {
+  color: var(--muted);
+}
+
+.lead {
+  font-size: var(--fs-lead);
+}
+
+/* מספרי טלפון ושעות: תמיד משמאל לימין */
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* ===================== כפתורים (design.md 2.1) ===================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: var(--tap);
+  padding: .75rem 1.5rem;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--ember);
+  color: var(--ember-ink);
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+.btn:hover {
+  background: var(--ember-hover);
+  transform: translateY(-1px);
+}
+.btn:active {
+  transform: translateY(0);
+}
+
+/* משני */
+.btn--ghost {
+  background: transparent;
+  color: var(--cream);
+  box-shadow: inset 0 0 0 1.5px var(--cream);
+}
+.btn--ghost:hover {
+  background: rgba(243, 235, 221, .1);
+}
+
+/* מסוכן ("בטל תור") */
+.btn--danger {
+  background: transparent;
+  color: var(--danger);
+  box-shadow: inset 0 0 0 1.5px var(--danger);
+}
+.btn--danger:hover {
+  background: var(--danger-bg);
+}
+.btn--danger:focus-visible {
+  outline-color: var(--danger);
+}
+
+/* קטן: בכותרת ובאדמין (44px) */
+.btn--sm {
+  min-height: 44px;
+  padding: .55rem 1.1rem;
+  font-size: var(--fs-small);
+}
+
+/* מושבת */
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  background: var(--surface-2);
+  color: var(--disabled);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+.btn--ghost:disabled,
+.btn--ghost[aria-disabled="true"],
+.btn--danger:disabled,
+.btn--danger[aria-disabled="true"] {
+  background: transparent;
+  color: var(--disabled);
+  box-shadow: inset 0 0 0 1.5px var(--disabled);
+}
+
+/* טוען: הטקסט מתחלף ("שומר…") בקוד, aria-busy מונע לחיצה כפולה. בלי ספינר. */
+.btn[aria-busy="true"] {
+  pointer-events: none;
+  cursor: progress;
+  opacity: .85;
+}
+
+.btn--block {
+  width: 100%;
+}
+
+/* קישור-פעולה ("לקבוע תספורת ←") */
+.link-action {
+  display: inline-flex;
+  align-items: center;
+  gap: .4em;
+  min-height: var(--tap);
+  color: var(--cream);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .3em;
+  text-decoration-thickness: 1px;
+  transition: color var(--dur-fast) ease;
+}
+.link-action:hover {
+  color: var(--ember);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+
+/* ===================== כרטיסים (design.md 2.2) ===================== */
+.card {
+  max-width: 34rem;
   background: var(--surface);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-  padding: 20px;
-  margin-top: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: clamp(1.5rem, 5vw, 2.75rem);
+}
+.card > :last-child {
+  margin-bottom: 0;
+}
+
+/* כרטיס מעל צילום */
+.card--glass {
+  background: var(--card-glass);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card--glass {
+    background: rgba(15, 13, 11, .9);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .card--glass {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ===================== טפסים (design.md 2.3) ===================== */
+.field {
+  display: grid;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-6);
+}
+
+.field__label,
+.fieldset__legend {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--cream);
+}
+
+.field__hint {
+  font-size: var(--fs-small);
+  color: var(--muted);
+  margin: 0;
+}
+
+.field__error {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: baseline;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--danger);
+  margin: 0;
+}
+.field__error::before {
+  content: "!";
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--danger);
+  color: var(--night);
+  font-weight: 700;
+  font-size: .8rem;
+  line-height: 1;
+}
+
+.input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 var(--sp-4);
+  background: var(--surface);
+  color: var(--cream);
+  border: 1.5px solid var(--field-line);
+  border-radius: var(--r-field);
+  font-family: var(--font-body);
+  font-size: var(--fs-body); /* לא פחות מ-16px – אחרת iOS עושה זום */
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+textarea.input {
+  min-height: 8rem;
+  padding-block: var(--sp-3);
+  line-height: 1.6;
+  resize: vertical;
+}
+.input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.input:hover {
+  border-color: var(--muted);
+}
+/* פוקוס בשדה: גבול ember + הילה, במקום outline (תחליף שווה ערך) */
+.input:focus,
+.input:focus-visible {
+  outline: none;
+  border-color: var(--ember);
+  box-shadow: 0 0 0 3px rgba(232, 137, 58, .35);
+}
+.input:disabled {
+  background: var(--night);
+  color: var(--disabled);
+  border-color: var(--disabled);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+.input[aria-invalid="true"] {
+  border: 2px solid var(--danger);
+}
+.input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px rgba(255, 138, 122, .35);
+}
+/* טלפון: ספרות משמאל לימין, מיושר לימין */
+.input--tel {
+  direction: ltr;
+  text-align: right;
+}
+/* קוד SMS: שדה אחד, ריווח אותיות */
+.input--code {
+  direction: ltr;
+  text-align: center;
+  letter-spacing: .3em;
+  font-weight: 600;
+}
+
+/* checkbox / מתג (אדמין) */
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--tap);
+  cursor: pointer;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--ember);
+}
+
+fieldset.fieldset {
+  border: 0;
+  margin: 0 0 var(--sp-6);
+  padding: 0;
+  min-width: 0;
+}
+.fieldset__legend {
+  padding: 0;
+  margin-bottom: var(--sp-3);
+}
+
+/* ----- כרטיסי בחירה (radio): input אמיתי מוסתר + label שהוא הכרטיס ----- */
+.choices {
+  display: grid;
+  gap: var(--sp-3);
+}
+.choice {
+  position: relative;
+}
+.choice > input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+.choice > label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-4);
+  min-height: var(--tap);
+  padding: var(--sp-5);
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-card);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+.choice__name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+.choice__desc {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+.choice__num {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  text-align: center;
+  font-size: var(--fs-num);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ember);
+}
+.choice__num small {
+  display: block;
+  font-size: var(--fs-label);
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* צ'יפים: שעה ויום */
+.chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+@media (min-width: 48rem) {
+  .chips {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.chip > label {
+  display: grid;
+  place-items: center;
+  min-width: 5.5rem;
+  min-height: var(--tap);
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--surface);
+  border: 1.5px solid var(--field-line);
+  border-radius: var(--r-pill);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+/* פס ימים: גלילה אופקית, 14 ימים, שתי שורות טקסט */
+.days {
+  display: flex;
+  gap: var(--sp-2);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-block: var(--sp-2);
+  padding-inline: 4px; /* מקום לטבעת הפוקוס */
+}
+.days > .chip {
+  flex: none;
+  scroll-snap-align: start;
+}
+.days .chip > label {
+  border-radius: var(--r-field);
+  min-height: 3.5rem;
+}
+
+/* מצבים משותפים לכרטיס בחירה ולצ'יפ */
+.choice > input:hover + label,
+.choice > label:hover {
+  background: var(--surface-2);
+}
+.choice > input:focus-visible + label {
+  outline: 3px solid var(--ember);
+  outline-offset: 3px;
+}
+.choice > input:checked + label {
+  background: var(--ember);
+  color: var(--ember-ink);
+  border-color: var(--ember);
+}
+.choice > input:checked + label .choice__desc,
+.choice > input:checked + label .choice__num,
+.choice > input:checked + label .choice__num small {
+  color: var(--ember-ink);
+}
+/* נבחר = גם סימן ✓, לא רק צבע */
+.choice > input:checked + label {
+  padding-inline-end: var(--sp-10);
+}
+.choice > input:checked + label::after {
+  content: "✓";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--sp-4);
+  transform: translateY(-50%);
+  font-weight: 700;
+  line-height: 1;
+}
+.chip > input:checked + label {
+  padding-inline-end: var(--sp-8);
+}
+.chip > input:checked + label::after {
+  inset-inline-end: var(--sp-3);
+}
+.choice > input:disabled + label,
+.choice > input[aria-disabled="true"] + label {
+  background: transparent;
+  color: var(--disabled);
+  border-color: var(--disabled);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+.choice > input:disabled + label .choice__desc,
+.choice > input:disabled + label .choice__num {
+  color: var(--disabled);
+}
+
+/* ===================== הודעות (design.md 2.4) ===================== */
+.msg {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: flex-start;
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--r-field);
+  border-inline-start: 4px solid var(--info);
+  background: var(--surface);
+  color: var(--cream);
+  margin-bottom: var(--sp-6);
+}
+.msg > :last-child {
+  margin-bottom: 0;
+}
+.msg__icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: .15rem;
+  border-radius: 50%;
+  background: var(--info);
+  color: var(--night);
+  font-weight: 700;
+  font-size: .85rem;
+  line-height: 1;
+}
+.msg__title {
+  font-weight: 700;
+  margin: 0 0 var(--sp-1);
+}
+.msg__body > :last-child {
+  margin-bottom: 0;
+}
+.msg--error {
+  background: var(--danger-bg);
+  border-inline-start-color: var(--danger);
+}
+.msg--error .msg__icon {
+  background: var(--danger);
+}
+.msg--success {
+  background: var(--success-bg);
+  border-inline-start-color: var(--success);
+}
+.msg--success .msg__icon {
+  background: var(--success);
+}
+.msg a {
+  color: var(--cream);
+  text-underline-offset: .2em;
+}
+
+/* ===================== מד-שלבים בהזמנה (design.md 2.5) ===================== */
+.steps {
+  margin: 0 0 var(--sp-4);
+}
+.steps__label {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: .18em;
+  color: var(--muted);
+  margin: 0 0 var(--sp-2);
+}
+.steps__bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps__bar > li {
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--line);
+}
+.steps__bar > li[aria-current="step"],
+.steps__bar > li.is-done {
+  background: var(--ember);
+}
+
+/* ===================== תבניות עמוד (design.md 5.2–5.4) ===================== */
+/* עמוד עם כותרת אטומה: מרווח עליון מתחת לכותרת הקבועה */
+.page {
+  padding-top: calc(var(--header-h) + env(safe-area-inset-top) + var(--sp-6));
+  padding-bottom: var(--sp-16);
+  min-height: 60vh;
+}
+
+/* דף טופס: עמודה אחת, 36rem */
+.page--form .page__inner {
+  width: min(100% - 2 * var(--gutter), 36rem);
+  margin-inline: auto;
+}
+.page--form h1 {
+  font-size: clamp(2rem, 7vw, 3rem);
+}
+
+/* דף מידע: טקסט רציף */
+.page--text .page__inner {
+  width: min(100% - 2 * var(--gutter), var(--maxw-text));
+  margin-inline: auto;
+}
+.prose {
+  font-size: var(--fs-body);
+  line-height: 1.7;
+}
+.prose h2 {
+  font-weight: 700;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  margin-top: var(--sp-12);
+}
+.prose a {
+  color: var(--ember);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.prose ul,
+.prose ol {
+  padding-inline-start: 1.25rem;
+}
+.page__updated {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* אדמין: אותם tokens, צפוף וקריא, בלי display ענק */
+.page--admin .page__inner {
+  width: min(100% - 2 * var(--gutter), 48rem);
+  margin-inline: auto;
+}
+.page--admin h1 {
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+/* ===================== כפתור צף במובייל (design.md 2.1) ===================== */
+.dock {
+  position: fixed;
+  inset-inline: var(--sp-4);
+  bottom: max(var(--sp-4), env(safe-area-inset-bottom));
+  z-index: 30;
+  display: flex;
+}
+.dock .btn {
+  flex: 1;
+  min-height: 56px;
+  font-size: 1.05rem;
+  box-shadow: var(--shadow-dock);
+}
+@media (min-width: 48rem) {
+  .dock {
+    display: none;
+  }
+}
+
+/* ===================== תנועה (design.md 3) =====================
+   רק אם הדפדפן תומך וגם המשתמש לא ביקש פחות תנועה. ברירת המחדל: הכל גלוי ובמקום.
+   בטפסים ובאדמין אין אנימציות כניסה – הכללים כאן חלים רק על .rise (דף הבית). */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(3rem);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn:hover {
+    transition: none;
+    transform: none;
+  }
 }

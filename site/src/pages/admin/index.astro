@@ -9,8 +9,8 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
 Astro.response.headers.set("X-Robots-Tag", "noindex");
 ---
 
-<BaseLayout title="ניהול" noindex>
-  <PlaceholderPage heading="ניהול" feature="F7–F9">
+<BaseLayout title="ניהול" noindex header="admin" dock={false}>
+  <PlaceholderPage heading="ניהול" feature="F7–F9" layout="admin">
     <p>התחברות, יומן תורים, זמינות וסוגי תספורת.</p>
   </PlaceholderPage>
 </BaseLayout>

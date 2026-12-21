@@ -2,10 +2,15 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
-<BaseLayout title="העמוד לא נמצא" noindex>
-  <section class="container placeholder-page">
-    <h1>העמוד לא נמצא</h1>
-    <p>אולי הקישור השתנה. אפשר לחזור לדף הבית או לקבוע תור.</p>
-    <p><a class="btn btn--primary" href="/book">קבע תור</a></p>
-  </section>
+<BaseLayout title="הדף לא נמצא" noindex>
+  <div class="page page--text">
+    <div class="page__inner">
+      <h1>הדף הזה לא נמצא</h1>
+      <p class="lead muted">אולי הקישור השתנה. אפשר לחזור לדף הבית או לקבוע תור.</p>
+      <div class="actions">
+        <a class="btn" href="/">לדף הבית</a>
+        <a class="btn btn--ghost" href="/book">קבע תור</a>
+      </div>
+    </div>
+  </div>
 </BaseLayout>

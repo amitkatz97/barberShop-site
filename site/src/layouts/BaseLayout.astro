@@ -10,9 +10,19 @@ interface Props {
   description?: string;
   /** עמודים עם מידע אישי או ניהול: לא נסרקים במנועי חיפוש. */
   noindex?: boolean;
+  /**
+   * סוג הכותרת (design.md 2.5):
+   * overlay – שקופה מעל הצילום (דף הבית בלבד), solid – אטומה (שאר הדפים), admin – אזור הניהול.
+   */
+  header?: "overlay" | "solid" | "admin";
+  /**
+   * כפתור "קבע תור" צף בתחתית המובייל. כבוי בעמודי ההזמנה, ניהול התור והאדמין
+   * (שם יש כבר כפתור ראשי).
+   */
+  dock?: boolean;
 }
 
-const { title, description = business.tagline, noindex = false } = Astro.props;
+const { title, description = business.tagline, noindex = false, header = "solid", dock = true } = Astro.props;
 const fullTitle = title ? `${title} | ${business.name}` : business.name;
 // עד שער 3 האתר לא נסרק (אין דומיין קבוע). PUBLIC_SITE_URL מוגדר רק בבניית production.
 const indexable = Boolean(import.meta.env.PUBLIC_SITE_URL) && !noindex;
@@ -23,25 +33,37 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
 <html lang="he" dir="rtl">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#111214" />
+    <meta name="theme-color" content="#0f0d0b" />
     {!indexable && <meta name="robots" content="noindex, nofollow" />}
     {canonical && <link rel="canonical" href={canonical} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- preload רק לקבצי ה-hebrew (design.md 1). ה-latin נטען לפי הצורך דרך unicode-range. -->
+    <link rel="preload" href="/fonts/FrankRuhlLibre-hebrew-400-900.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/Heebo-hebrew-300-800.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="he_IL" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <slot name="head" />
   </head>
-  <body>
-    <a class="skip-link" href="#main">דילוג לתוכן</a>
-    <Header />
+  <body class:list={{ "has-dock": dock }}>
+    <a class="skip-link" href="#main">דלג לתוכן</a>
+    <Header variant={header} />
     <main id="main" tabindex="-1">
       <slot />
     </main>
     <Footer />
+    {
+      dock && (
+        <div class="dock">
+          <a class="btn" href="/book">
+            קבע תור · פחות מדקה
+          </a>
+        </div>
+      )
+    }
   </body>
 </html>

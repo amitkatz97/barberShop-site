@@ -3,8 +3,16 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import PlaceholderPage from "../../components/PlaceholderPage.astro";
 ---
 
-<BaseLayout title="קבע תור" description="קביעת תור אונליין: בוחרים תספורת, יום ושעה.">
-  <PlaceholderPage heading="קבע תור" feature="F2–F4">
+<BaseLayout title="קבע תור" description="קביעת תור אונליין: בוחרים תספורת, יום ושעה." dock={false}>
+  <PlaceholderPage heading="קבע תור" feature="F2–F4" layout="form">
+    <div class="steps" slot="before">
+      <p class="steps__label">שלב 1 מתוך 3 · תספורת</p>
+      <ol class="steps__bar" aria-hidden="true">
+        <li aria-current="step"></li>
+        <li></li>
+        <li></li>
+      </ol>
+    </div>
     <p>כאן בוחרים תספורת, יום ושעה, ומשאירים שם וטלפון.</p>
   </PlaceholderPage>
 </BaseLayout>

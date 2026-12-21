@@ -1,17 +1,29 @@
 ---
-/** עמוד שמור למפת העמודים. יוחלף בפיתוח הפיצ'ר המתאים. */
+/**
+ * עמוד שמור למפת העמודים. יוחלף בפיתוח הפיצ'ר המתאים.
+ * layout לפי design.md: form – דף טופס (5.2), text – דף מידע (5.3), admin – אזור הניהול (5.4).
+ */
 interface Props {
   heading: string;
   feature: string;
+  layout?: "form" | "text" | "admin";
 }
-const { heading, feature } = Astro.props;
+const { heading, feature, layout = "text" } = Astro.props;
 ---
 
-<section class="container placeholder-page">
-  <h1>{heading}</h1>
-  <slot />
-  <div class="placeholder-note">
-    <p class="muted">העמוד הזה עוד בבנייה ({feature}).</p>
-    <a class="btn btn--ghost btn--small" href="/">חזרה לדף הבית</a>
+<div class:list={["page", `page--${layout}`]}>
+  <div class="page__inner">
+    <slot name="before" />
+    <h1>{heading}</h1>
+    <div class="prose">
+      <slot />
+    </div>
+    <div class="msg" role="note">
+      <span class="msg__icon" aria-hidden="true">i</span>
+      <div class="msg__body">
+        <p>העמוד הזה עוד בבנייה ({feature}).</p>
+      </div>
+    </div>
+    <a class="link-action" href="/">לדף הבית <span aria-hidden="true">←</span></a>
   </div>
-</section>
+</div>

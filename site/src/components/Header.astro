@@ -1,91 +1,140 @@
 ---
 import { business } from "../config/business";
+
+interface Props {
+  /** overlay – שקופה מעל הצילום (דף הבית), solid – אטומה, admin – אזור הניהול. */
+  variant?: "overlay" | "solid" | "admin";
+}
+const { variant = "solid" } = Astro.props;
+const isAdmin = variant === "admin";
 ---
 
-<header class="site-header">
-  <div class="container site-header__inner">
-    <a class="brand" href="/" aria-label={`${business.name} – לדף הבית`}>
-      {
-        business.logo ? (
-          <img src={business.logo} alt={business.name} height="40" />
-        ) : (
-          <span class="brand__text">
-            <span class="brand__name">{business.shortName}</span>
-            <span class="brand__sub">עיצוב שיער</span>
-          </span>
-        )
-      }
-    </a>
-    <nav class="site-nav" aria-label="ניווט ראשי">
-      <a class="site-nav__link" href="/my">התור שלי</a>
-      <a class="btn btn--primary btn--small" href="/book">קבע תור</a>
-    </nav>
-  </div>
+<header class:list={["site-header", `site-header--${variant}`]}>
+  <a
+    class="brand"
+    href={isAdmin ? "/admin" : "/"}
+    aria-label={isAdmin ? `ניהול – ${business.name}` : `${business.name} – לדף הבית`}
+  >
+    {
+      isAdmin ? (
+        <span class="brand__name brand__name--admin">ניהול · {business.shortName}</span>
+      ) : business.logo ? (
+        <img class="brand__logo" src={business.logo} alt={business.name} height="36" />
+      ) : (
+        <>
+          <span class="brand__name">{business.shortName}</span>
+          <span class="brand__sub">עיצוב שיער · {business.address.city}</span>
+        </>
+      )
+    }
+  </a>
+  {
+    !isAdmin && (
+      <nav class="site-nav" aria-label="ניווט ראשי">
+        <a class="site-nav__link site-nav__link--wide" href="/#services">
+          שירותים
+        </a>
+        <a class="site-nav__link site-nav__link--wide" href="/#visit">
+          איך מגיעים
+        </a>
+        <a class="site-nav__link" href="/my">
+          התור שלי
+        </a>
+        <a class="btn btn--sm" href="/book">קבע תור</a>
+      </nav>
+    )
+  }
 </header>
 
 <style>
   .site-header {
-    position: sticky;
+    position: fixed;
     top: 0;
-    z-index: 50;
-    background: rgba(17, 18, 20, 0.92);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border-bottom: 1px solid var(--border);
-  }
-  .site-header__inner {
+    inset-inline: 0;
+    z-index: 20;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--sp-4);
     min-height: var(--header-h);
+    padding: max(0.6rem, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 0.6rem
+      max(var(--gutter), env(safe-area-inset-left));
   }
+  /* דף הבית: מעל הצילום */
+  .site-header--overlay {
+    background: linear-gradient(to bottom, rgba(15, 13, 11, 0.85), rgba(15, 13, 11, 0));
+  }
+  /* שאר הדפים */
+  .site-header--solid,
+  .site-header--admin {
+    background: var(--night);
+    border-bottom: 1px solid var(--line);
+  }
+
   .brand {
-    color: var(--text);
-    text-decoration: none;
     display: inline-flex;
-    align-items: center;
-    min-width: 0;
-  }
-  .brand__text {
-    display: flex;
     flex-direction: column;
-    line-height: 1.1;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 0;
+    color: var(--cream);
+    text-decoration: none;
   }
   .brand__name {
+    font-family: var(--font-display);
     font-weight: 800;
-    font-size: 1.15rem;
+    font-size: 1.25rem;
+    line-height: 1;
+    letter-spacing: -0.01em;
     white-space: nowrap;
   }
-  .brand__sub {
-    color: var(--accent);
-    font-size: 0.8rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
+  .brand__name--admin {
+    font-size: 1.125rem;
   }
+  .brand__sub {
+    font-size: 0.7rem;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: 0.18em;
+    color: var(--muted);
+    margin-top: 0.2rem;
+    white-space: nowrap;
+  }
+  .brand__logo {
+    height: 36px;
+    width: auto;
+  }
+
   .site-nav {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: var(--sp-4);
     flex-shrink: 0;
+    font-weight: 500;
+    font-size: 0.95rem;
   }
   .site-nav__link {
-    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--cream);
     text-decoration: none;
-    font-weight: 600;
-    font-size: 0.95rem;
-    padding: 8px 2px;
     white-space: nowrap;
   }
   .site-nav__link:hover {
-    color: var(--accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
   }
-  @media (min-width: 768px) {
-    .brand__name {
-      font-size: 1.35rem;
-    }
+  /* מובייל: רק "התור שלי" + "קבע תור". אין תפריט המבורגר. */
+  .site-nav__link--wide {
+    display: none;
+  }
+  @media (min-width: 48rem) {
     .site-nav {
-      gap: 24px;
+      gap: var(--sp-6);
+    }
+    .site-nav__link--wide {
+      display: inline-flex;
     }
   }
 </style>

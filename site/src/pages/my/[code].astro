@@ -9,8 +9,8 @@ Astro.response.headers.set("Cache-Control", "private, no-store");
 Astro.response.headers.set("X-Robots-Tag", "noindex");
 ---
 
-<BaseLayout title="ניהול התור" noindex>
-  <PlaceholderPage heading="ניהול התור" feature="F10">
+<BaseLayout title="ניהול התור" noindex dock={false}>
+  <PlaceholderPage heading="ניהול התור" feature="F10" layout="form">
     <p>כאן יוצגו פרטי התור, עם "שנה תור" ו"בטל תור".</p>
   </PlaceholderPage>
 </BaseLayout>

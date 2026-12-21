@@ -5,12 +5,12 @@
       <stop offset="1" stop-color="#18191b"/>
     </linearGradient>
     <radialGradient id="glow" cx="70%" cy="30%" r="60%">
-      <stop offset="0" stop-color="#d4a24c" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#d4a24c" stop-opacity="0"/>
+      <stop offset="0" stop-color="#e8893a" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#e8893a" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="800" height="800" fill="url(#g)"/>
   <rect width="800" height="800" fill="url(#glow)"/>
-  <circle cx="400" cy="400" r="250" fill="none" stroke="#d4a24c" stroke-width="2" opacity="0.25"/><g transform="translate(400 400) scale(2.2) rotate(-18)" fill="none" stroke="#d4a24c" stroke-width="4" stroke-linecap="round" opacity="0.8">
+  <circle cx="400" cy="400" r="250" fill="none" stroke="#e8893a" stroke-width="2" opacity="0.25"/><g transform="translate(400 400) scale(2.2) rotate(-18)" fill="none" stroke="#e8893a" stroke-width="4" stroke-linecap="round" opacity="0.8">
     <rect x="-62" y="-14" width="124" height="14" rx="5"/><path d="M-55 0 V26"/><path d="M-45 0 V26"/><path d="M-35 0 V26"/><path d="M-25 0 V26"/><path d="M-15 0 V26"/><path d="M-5 0 V26"/><path d="M5 0 V26"/><path d="M15 0 V26"/><path d="M25 0 V26"/><path d="M35 0 V26"/><path d="M45 0 V26"/><path d="M55 0 V26"/></g>
 </svg>
