@@ -6,7 +6,7 @@
 |---|---|
 | 0. קליטה | ✅ הושלם – docs/brief.md |
 | 1. אפיון | ✅ גרסה 1.0 אושרה (שער 1) – docs/requirements.md |
-| 2. תכנון + שלד ב-staging | 🟡 השלד באוויר ב-staging: https://kobi-toledano-site-staging.amitkatz97.workers.dev (נפרס מ-GitHub Actions, נבדק 2026-12-21). **ממתין לשער 2 (אישור כיוון עיצובי)** – docs/screenshots/staging-home-*.png |
+| 2. תכנון + שלד ב-staging | ✅ שער 2 עבר (2026-12-21): כיוון א׳ "סצנה". המעצב כותב docs/design.md, ואחריו המפתח מעדכן את השלד |
 | 3. פיתוח | ⏸ |
 | 4. בדיקות סוף | ⏸ |
 | 5. עלייה לאוויר | ⏸ |
