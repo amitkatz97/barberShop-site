@@ -39,7 +39,7 @@ abstract class MockBase {
     const error = failed ? "mock failure" : null;
     const id = await this.opts.sink.write({ channel, provider: this.name, recipient, subject, body, status, error });
     if (this.opts.log !== false) {
-      console.log(`[notify:mock] ${channel} -> ${maskRecipient(recipient)} (${status}): ${subject ? `${subject} | ` : ""}${body}`);
+      console.log(`[notify:mock] ${channel} -> ${maskRecipient(recipient)} (${status}): ${subject ? `${subject} | ` : ""}${redactSecrets(body)}`);
     }
     return failed ? { ok: false, id, error: "mock failure" } : { ok: true, id };
   }
@@ -67,4 +67,9 @@ export class MockPushProvider extends MockBase implements PushProvider {
 export function maskRecipient(r: string): string {
   if (r.length <= 4) return "****";
   return `***${r.slice(-4)}`;
+}
+
+/** בלוג לא מדפיסים קודים סודיים: הקוד בקישור האישי (/my/<קוד>) מוחלף בכוכביות. */
+export function redactSecrets(body: string): string {
+  return body.replace(/\/my\/[A-Za-z0-9_-]+/g, "/my/***");
 }

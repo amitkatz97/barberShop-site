@@ -1,51 +1,144 @@
 ---
 /**
- * הזמנת תור – שלבים 1–2 (F2 בחירת תספורת, F3 בחירת יום ושעה) ושלב 3 זמני (סיכום; הפרטים ב-F4).
+ * הזמנת תור – שלב 1 (F2 בחירת תספורת), שלב 2 (F3 בחירת יום ושעה), שלב 3 (F4 פרטים ואישור).
  * design.md 5.2: דף טופס, עמודה אחת, בלי צילום.
  *
  * רץ בשרת בכל בקשה: השעות הפנויות חיות (Cache-Control: no-store), ו"עכשיו" הוא השעון של השרת.
- * כל המצב בכתובת (GET), בלי מידע אישי. שעה שנבחרה נבדקת שוב בשרת (checkBookable); אם היא כבר
+ * GET: כל המצב בכתובת, בלי מידע אישי. שעה שנבחרה נבדקת שוב בשרת (checkBookable); אם היא כבר
  * לא אפשרית – חוזרים לבחירת השעה עם הודעה ברורה.
+ * POST (שלב 3, F4): CSRF (Origin), הגבלת קצב, בדיקה חוזרת ושמירה אטומית (src/lib/booking-submit.ts).
+ * הצלחה → 303 ל-/book/done?code=… (PRG). שגיאה → אותו טופס עם הערכים, בלי שם וטלפון בכתובת.
  */
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import StepService from "../../components/booking/StepService.astro";
 import StepTime from "../../components/booking/StepTime.astro";
-import StepSummary from "../../components/booking/StepSummary.astro";
+import StepDetails from "../../components/booking/StepDetails.astro";
 import { getDb } from "../../lib/db";
 import { buildBookingView, loadBookingData, parseBookingQuery, type BookingView } from "../../lib/booking";
+import { parseDetailsForm, submitBooking, type DetailsState } from "../../lib/booking-submit";
+import { sendBookingConfirmation } from "../../lib/booking-notify";
+import { bookingEnv } from "../../lib/booking-runtime";
+import { clientIp, isSameOrigin } from "../../lib/admin/auth";
+import {
+  DEVICE_COOKIE,
+  deviceCookie,
+  generateDeviceToken,
+  ipBucket,
+  isWellFormedDeviceToken,
+  manageUrl,
+  readCookie,
+} from "../../lib/manage-code";
 
 export const prerender = false;
 
-Astro.response.headers.set("Cache-Control", "private, no-store");
+const NO_STORE = "private, no-store";
+Astro.response.headers.set("Cache-Control", NO_STORE);
 
 const now = new Date();
+const isPost = Astro.request.method === "POST";
 const query = parseBookingQuery(Astro.url.searchParams);
 // שלב 1 צריך רק את סוגי התספורת; בשאר השלבים – הכל, בסיבוב אחד למסד
-const needsAvailability = query.serviceId !== null && query.step !== 1;
+const needsAvailability = isPost || (query.serviceId !== null && query.step !== 1);
 
 let view: BookingView | null = null;
+let details: DetailsState | null = null;
 let servicesCount = 0;
-try {
-  const data = await loadBookingData(getDb(), now, needsAvailability);
-  servicesCount = data.services.length;
-  view = buildBookingView(data, query, now);
-} catch (err) {
-  console.error("book: failed to load booking data", err);
-  Astro.response.status = 503;
+
+if (isPost) {
+  // CSRF: רק טופס מהאתר עצמו (בנוסף ל-SameSite ול-checkOrigin של Astro)
+  if (!isSameOrigin(Astro.request, Astro.url)) {
+    return new Response("Forbidden", { status: 403, headers: { "Cache-Control": NO_STORE, "X-Robots-Tag": "noindex" } });
+  }
+  let form: FormData;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = new FormData();
+  }
+  try {
+    const cfg = bookingEnv();
+    const fromCookie = readCookie(Astro.request.headers.get("Cookie"), DEVICE_COOKIE);
+    const deviceToken = isWellFormedDeviceToken(fromCookie) ? fromCookie : generateDeviceToken();
+    const outcome = await submitBooking(
+      {
+        db: getDb(),
+        now,
+        rateBucket: await ipBucket("booking", clientIp(Astro.request), cfg.ipSecret),
+        deviceToken,
+      },
+      parseDetailsForm(form),
+    );
+    if (outcome.kind === "redirect") {
+      return new Response(null, { status: 303, headers: { Location: outcome.location, "Cache-Control": NO_STORE } });
+    }
+    if (outcome.kind === "booked") {
+      // SMS ברקע, אחרי שהתשובה נשלחה (F4: "ההודעה לא מעכבת את מסך האישור")
+      const task = sendBookingConfirmation(cfg, {
+        appointmentId: outcome.appointmentId,
+        phone: outcome.phone,
+        start: outcome.start,
+        link: manageUrl(Astro.url.origin, outcome.code),
+      });
+      const cf = (Astro.locals as { cfContext?: ExecutionContext }).cfContext;
+      if (cf) cf.waitUntil(task);
+      else void task;
+      const headers = new Headers({
+        Location: `/book/done?code=${outcome.code}`,
+        "Cache-Control": NO_STORE,
+        "Referrer-Policy": "no-referrer",
+      });
+      // F10: עוגיית זיהוי המכשיר (מזהה אקראי בלבד). קביעת התור לא תלויה בה.
+      headers.append("Set-Cookie", deviceCookie(deviceToken));
+      return new Response(null, { status: 303, headers });
+    }
+    details = outcome.state;
+    Astro.response.status = outcome.status;
+    if (outcome.retryAfterSec) Astro.response.headers.set("Retry-After", String(outcome.retryAfterSec));
+  } catch (err) {
+    console.error("book: failed to save booking", (err as Error)?.message ?? "unknown error");
+    Astro.response.status = 503;
+  }
+} else {
+  try {
+    const data = await loadBookingData(getDb(), now, needsAvailability);
+    servicesCount = data.services.length;
+    view = buildBookingView(data, query, now);
+  } catch (err) {
+    console.error("book: failed to load booking data", err);
+    Astro.response.status = 503;
+  }
+
+  if (view?.step === "redirect") {
+    return new Response(null, { status: 303, headers: { Location: view.location, "Cache-Control": NO_STORE } });
+  }
+  if (view?.step === 3) {
+    details = {
+      service: view.service,
+      day: view.day,
+      slot: view.slot,
+      values: { name: "", phone: "" },
+      errors: {},
+      alert: null,
+      alternatives: [],
+      requestedDay: view.day.date,
+    };
+  }
 }
 
-if (view?.step === "redirect") {
-  return new Response(null, { status: 303, headers: { Location: view.location, "Cache-Control": "private, no-store" } });
-}
-
-const titles = { 1: "בחירת תספורת", 2: "בחירת יום ושעה", 3: "סיכום" } as const;
-const title = view ? `${titles[view.step]} · קבע תור` : "קבע תור";
+const titles = { 1: "בחירת תספורת", 2: "בחירת יום ושעה", 3: "פרטים" } as const;
+const step = details ? 3 : (view?.step ?? null);
+const title = step ? `${titles[step]} · קבע תור` : "קבע תור";
+const failedMsg = isPost
+  ? "משהו השתבש, והתור לא נקבע."
+  : needsAvailability
+    ? "משהו השתבש בטעינת השעות."
+    : "משהו השתבש בטעינת סוגי התספורת.";
 ---
 
 <BaseLayout
   title={title}
   description="קביעת תור אונליין: בוחרים תספורת, יום ושעה."
-  noindex={Astro.url.search !== ""}
+  noindex={isPost || Astro.url.search !== ""}
   dock={false}
 >
   <div class="page page--form booking">
@@ -53,9 +146,9 @@ const title = view ? `${titles[view.step]} · קבע תור` : "קבע תור";
       {/* מקום לפס "יש לך תור" (F10) – מעל השלב הראשון, לא חוסם */}
       {view?.step === 1 && <StepService view={view} />}
       {view?.step === 2 && <StepTime view={view} now={now} hasOtherServices={servicesCount > 1} />}
-      {view?.step === 3 && <StepSummary view={view} />}
+      {details && <StepDetails state={details} />}
       {
-        !view && (
+        !view && !details && (
           <>
             <h1 tabindex="-1" autofocus>
               קבע תור
@@ -63,9 +156,9 @@ const title = view ? `${titles[view.step]} · קבע תור` : "קבע תור";
             <div class="msg msg--error" role="alert">
               <span class="msg__icon" aria-hidden="true">!</span>
               <div class="msg__body">
-                <p class="msg__title">{needsAvailability ? "משהו השתבש בטעינת השעות." : "משהו השתבש בטעינת סוגי התספורת."}</p>
+                <p class="msg__title">{failedMsg}</p>
                 <p>
-                  אפשר לנסות שוב: <a href={Astro.url.pathname + Astro.url.search}>לרענן את הדף</a>.
+                  אפשר לנסות שוב: <a href={isPost ? "/book" : Astro.url.pathname + Astro.url.search}>{isPost ? "להתחיל מחדש" : "לרענן את הדף"}</a>.
                 </p>
               </div>
             </div>
@@ -127,6 +220,12 @@ const title = view ? `${titles[view.step]} · קבע תור` : "קבע תור";
     font-size: var(--fs-small);
     font-weight: 500;
   }
+  /* יום מלא / סגור (מושבת): טקסט --disabled, 3.9:1 על הרקע – קריא, ומסומן גם במילה ולא רק בצבע */
+  .day__status {
+    font-size: var(--fs-label);
+    font-weight: 600;
+    line-height: 1.2;
+  }
   .day__dm {
     font-weight: 700;
   }
@@ -152,6 +251,29 @@ const title = view ? `${titles[view.step]} · קבע תור` : "קבע תור";
     font-weight: 600;
     letter-spacing: .18em;
     color: var(--muted);
+  }
+  .booking__alts .chips {
+    margin-bottom: var(--sp-4);
+  }
+  .booking__alt-label {
+    font-weight: 600;
+    margin: 0 0 var(--sp-2);
+  }
+  .booking__privacy {
+    margin: 0 0 var(--sp-6);
+  }
+  .booking__privacy a {
+    color: var(--cream);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+  /* design.md 5.2: "קבע תור" sticky לתחתית במובייל */
+  @media (max-width: 47.99rem) {
+    .booking__submit {
+      position: sticky;
+      bottom: max(1rem, env(safe-area-inset-bottom));
+      z-index: 2;
+    }
   }
   .booking__recap dd {
     margin: 0;

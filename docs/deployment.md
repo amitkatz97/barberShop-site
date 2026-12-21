@@ -181,6 +181,7 @@ curl https://<כתובת workers.dev>/api/health
 ## התחברות אדמין (F8)
 
 - **מיגרציה:** `0003_admin_sessions.sql` (טבלת `admin_sessions` + אינדקס ייחודי על שם סוג תספורת). תואמת לאחור. CI לא מריץ מיגרציות: להריץ `npm run db:migrate:staging` **לפני** הפריסה.
+- **מיגרציה:** `0004_appointments_active_start.sql` (F4: אינדקס ייחודי חלקי על `starts_at` לתורים פעילים – רשת ביטחון נגד תור כפול). תואמת לאחור. רצה ב-staging ב-21.12.2026.
 - **סודות** (מוצהרים ב-`cloudflare.config.ts` עם `bindings.secret()`; את הערכים מגדירים בפלטפורמה בלבד, לכל סביבה בנפרד):
   - `ADMIN_PASSWORD_HASH` – מייצרים מקומית: `node scripts/admin-password-hash.mjs` (מבקש סיסמה בלי להציג אותה), או `node scripts/admin-password-hash.mjs --generate` (מייצר סיסמה חזקה + גיבוב). את הסיסמה מוסרים לספר בערוץ מאובטח, לא בצ'אט ולא במסמכים.
   - `ADMIN_SESSION_SECRET` – מחרוזת אקראית (למשל `openssl rand -base64 48`). החלפה שלו מנתקת את כל הסשנים הפתוחים.

@@ -59,12 +59,35 @@ describe("תאריכים לתצוגה ולקורא מסך", () => {
     expect(spokenDate("2026-12-26")).toBe("יום שבת 26 בדצמבר");
   });
 
-  it("רשימת הימים: רק ימים עם שעה פנויה, הקרוב ראשון, עם תווית קצרה ומלאה", () => {
-    const days = buildDayOptions(availableDays({ weekly: WEEK, blocks: [], appointments: [], durationMin: 30, now: NOW }));
-    expect(days[0]).toMatchObject({ date: "2026-12-21", weekdayShort: "ב׳", dayMonth: "21.12", label: "יום שני 21 בדצמבר" });
-    expect(days.map((d) => d.date)).not.toContain("2026-12-26"); // שבת סגורה – לא מוצגת
+  it("רשימת הימים: כל 15 ימי החלון, הקרוב ראשון, עם תווית קצרה ומלאה; יום בלי שעות – מושבת", () => {
+    const input = { weekly: WEEK, blocks: [], appointments: [], durationMin: 30, now: NOW };
+    const days = buildDayOptions(availableDays(input), input);
+    expect(days[0]).toMatchObject({ date: "2026-12-21", weekdayShort: "ב׳", dayMonth: "21.12", label: "יום שני 21 בדצמבר", status: "open" });
+    expect(days).toHaveLength(15);
+    expect(days.find((d) => d.date === "2026-12-26")).toMatchObject({ status: "closed", slots: [] }); // שבת סגורה – מוצגת מושבתת
     expect(days.at(-1)!.date).toBe("2027-01-04"); // 21.12 + 14
-    expect(days.every((d) => d.slots.length > 0)).toBe(true);
+    expect(days.filter((d) => d.status === "open").every((d) => d.slots.length > 0)).toBe(true);
+  });
+
+  it('סטטוס יום: "מלא" כשיש שעות עבודה ואין מקום, "סגור" כשאין שעות / חסום / היום נגמר', () => {
+    const weekly = [0, 1, 2, 3, 4].map((wd) => ({ weekday: wd, startMin: H(9), endMin: H(10) }));
+    const blocks = [{ start: il("2026-12-23", "00:00"), end: il("2026-12-24", "00:00") }];
+    // 22.12: חסימה חלקית + תור על השאר = מלא; 23.12: חסום כולו = סגור
+    const blocks2 = [...blocks, { start: il("2026-12-22", "09:00"), end: il("2026-12-22", "09:30") }];
+    const appointments = [{ start: il("2026-12-22", "09:30"), end: il("2026-12-22", "10:00") }];
+    const at = (now: Date) => {
+      const input = { weekly, blocks: blocks2, appointments, durationMin: 30, now };
+      return Object.fromEntries(buildDayOptions(availableDays(input), input).map((d) => [d.date, d.status]));
+    };
+    const s = at(NOW);
+    expect(s["2026-12-21"]).toBe("open");
+    expect(s["2026-12-22"]).toBe("full");
+    expect(s["2026-12-23"]).toBe("closed");
+    expect(s["2026-12-25"]).toBe("closed"); // ו׳ בלי שעות
+    expect(at(il("2026-12-21", "09:30"))["2026-12-21"]).toBe("closed"); // השעות של היום כבר עברו (כולל שעה מראש)
+    // יש זמן עבודה, אבל קצר מהתספורת (75 דק׳ בטווח של שעה) – מלא
+    const input = { weekly, blocks: [], appointments: [], durationMin: 75, now: NOW };
+    expect(buildDayOptions(availableDays(input), input)[0]!.status).toBe("full");
   });
 
   it("טווח שעה לסיכום", () => {
@@ -226,11 +249,11 @@ describe("שלב 2 – יום ושעה (F3)", () => {
     expect(v.selected!.date).toBe("2026-12-21");
   });
 
-  it("יום חסום ותורים קיימים לא מוצגים; בלי הפסקה בין תורים", () => {
+  it("יום חסום מושבת ושעות של תורים קיימים לא מוצגות; בלי הפסקה בין תורים", () => {
     const blocks = [{ start: il("2026-12-22", "00:00"), end: il("2026-12-23", "00:00") }];
     const appointments = [{ start: il("2026-12-21", "09:00"), end: il("2026-12-21", "09:30") }];
     const v = buildBookingView(data({ blocks, appointments }), q({ service: "2" }), NOW) as TimeStep;
-    expect(v.days.map((d) => d.date)).not.toContain("2026-12-22");
+    expect(v.days.find((d) => d.date === "2026-12-22")).toMatchObject({ status: "closed", slots: [] }); // מושבת, לא נבחר
     const labels = v.selected!.slots.map((s) => s.label);
     expect(labels).not.toContain("09:00");
     expect(labels).not.toContain("09:15");
@@ -238,7 +261,9 @@ describe("שלב 2 – יום ושעה (F3)", () => {
   });
 
   it("אין שום שעה פנויה בחלון → selected = null (מצב ריק)", () => {
-    expect(buildBookingView(data({ weekly: [] }), q({ service: "1" }), NOW)).toMatchObject({ step: 2, selected: null, days: [] });
+    const empty = buildBookingView(data({ weekly: [] }), q({ service: "1" }), NOW) as TimeStep;
+    expect(empty).toMatchObject({ step: 2, selected: null });
+    expect(empty.days.every((d) => d.status === "closed")).toBe(true);
     expect(buildBookingView(data({ weekly: [] }), q({ service: "1", day: "2026-12-22" }), NOW)).toMatchObject({ dayNotice: null });
   });
 
@@ -363,7 +388,7 @@ describe("טעינה מהמסד (D1) – סיבוב אחד", () => {
     expect(labels).not.toContain("10:00");
     expect(labels).toContain("10:45"); // מיד כשהתור נגמר
     expect(labels).toContain("16:00"); // התור המבוטל לא תופס
-    expect(v.days.map((x) => x.date)).not.toContain("2026-12-23"); // יום חסום
+    expect(v.days.find((x) => x.date === "2026-12-23")?.status).toBe("closed"); // יום חסום – מושבת
     const hidden = buildBookingView(d, q({ service: "4" }), NOW);
     expect(hidden).toMatchObject({ step: 1, notice: "service_unavailable" });
   });

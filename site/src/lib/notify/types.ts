@@ -15,7 +15,7 @@ export interface SendResult {
 }
 
 export interface SmsMessage {
-  /** נייד ישראלי בפורמט בינלאומי בלי סימנים, למשל 972501234567. */
+  /** נייד ישראלי בפורמט E.164, למשל +972501234567 (כך נשמר בתור, F4). */
   to: string;
   body: string;
 }

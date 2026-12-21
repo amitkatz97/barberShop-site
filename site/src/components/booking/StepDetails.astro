@@ -1,0 +1,289 @@
+---
+/**
+ * שלב 3 – פרטים ואישור (F4). design.md 5.2: שורת סיכום עם "שנה" → שם → טלפון → "קבע תור".
+ *
+ * בלי JavaScript: POST ל-/book. בהצלחה 303 ל-/book/done (PRG). בשגיאה השרת מחזיר את אותו טופס
+ * עם הערכים שהוזנו, סיכום שגיאות עם קישורים לשדות (design.md 2.3), והודעה ליד כל שדה.
+ * כשהשעה כבר לא פנויה (מישהו אחר קבע אותה רגע לפני): הודעה ברורה ושעות פנויות קרובות לבחירה,
+ * בלי להקליד שוב שם וטלפון.
+ * עם JavaScript: בדיקה ב-blur (לא תוך כדי הקלדה), וכפתור "שומר…" שמונע שליחה כפולה.
+ */
+import Steps from "./Steps.astro";
+import { fullAddress } from "../../config/business";
+import { bookingUrl, slotRange } from "../../lib/booking";
+import { NAME_MAX } from "../../lib/customer-name";
+import type { AltSlot, DetailsField, DetailsState } from "../../lib/booking-submit";
+
+interface Props {
+  state: DetailsState;
+}
+const { state } = Astro.props;
+const { service, day, slot, values, errors, alert, alternatives } = state;
+
+const hasSlot = Boolean(day && slot);
+const pickDay = day?.date ?? state.requestedDay;
+const backUrl = bookingUrl({ step: 2, service: service.id, day: pickDay, time: slot?.label ?? null });
+const allTimesUrl = bookingUrl({ service: service.id, day: pickDay });
+
+const fieldOrder: DetailsField[] = ["name", "phone"];
+const labels: Record<DetailsField, string> = { name: "שם", phone: "טלפון נייד" };
+const errorList = fieldOrder.filter((f) => errors[f]);
+const describedBy = (f: DetailsField, hint?: string) =>
+  [hint, errors[f] ? `${f}-error` : null].filter(Boolean).join(" ") || undefined;
+
+// שעות חלופיות לפי יום
+const altGroups: { date: string; dayLabel: string; slots: AltSlot[] }[] = [];
+for (const a of alternatives) {
+  const g = altGroups.find((x) => x.date === a.date);
+  if (g) g.slots.push(a);
+  else altGroups.push({ date: a.date, dayLabel: a.dayLabel, slots: [a] });
+}
+const showAlternatives = alert?.kind === "slot";
+const canSubmit = hasSlot || (showAlternatives && alternatives.length > 0);
+// פוקוס בטעינה: להודעה הראשונה שיש, אחרת לכותרת
+const focusAlert = Boolean(alert);
+const focusErrors = !alert && errorList.length > 0;
+---
+
+<Steps current={3} />
+<a class="link-action booking__back" href={backUrl}><span aria-hidden="true">→</span> חזרה לבחירת שעה</a>
+<h1 tabindex="-1" autofocus={!focusAlert && !focusErrors} aria-describedby="steps-label">כמעט סיימנו</h1>
+
+{
+  alert && (
+    <div class="msg msg--error" role="alert" tabindex="-1" autofocus id="booking-alert">
+      <span class="msg__icon" aria-hidden="true">!</span>
+      <div class="msg__body">
+        <p class="msg__title">{alert.text}</p>
+        {showAlternatives && alternatives.length > 0 && <p>אפשר לבחור אחת מהשעות הפנויות הקרובות, והפרטים שהזנת נשמרים בטופס.</p>}
+        {showAlternatives && alternatives.length === 0 && (
+          <p>
+            אין כרגע שעות פנויות קרובות. <a href={allTimesUrl}>לכל השעות הפנויות</a>
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+{
+  errorList.length > 0 && (
+    <div class="msg msg--error" role="alert" tabindex="-1" autofocus={focusErrors} id="details-errors">
+      <span class="msg__icon" aria-hidden="true">!</span>
+      <div class="msg__body">
+        <p class="msg__title">התור עוד לא נקבע. צריך לתקן {errorList.length === 1 ? "שדה אחד" : `${errorList.length} שדות`}:</p>
+        <ul>
+          {errorList.map((f) => (
+            <li>
+              <a href={`#${f}`}>
+                {labels[f]}: {errors[f]}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+<form method="post" action="/book" class="booking__form booking__details" novalidate data-details-form>
+  <input type="hidden" name="service" value={service.id} />
+  {
+    hasSlot && (
+      <>
+        <input type="hidden" name="day" value={day!.date} />
+        <input type="hidden" name="time" value={slot!.label} />
+      </>
+    )
+  }
+
+  <dl class="booking__recap">
+    <div>
+      <dt>תספורת</dt>
+      <dd>
+        <span>{service.name} · {service.durationMin} דקות</span>
+        <a class="link-action" href={bookingUrl({ step: 1, service: service.id, day: pickDay })}>
+          שנה<span class="visually-hidden"> תספורת</span>
+        </a>
+      </dd>
+    </div>
+    {
+      hasSlot && (
+        <div>
+          <dt>יום ושעה</dt>
+          <dd>
+            <span>
+              {day!.label}, <bdi dir="ltr">{slotRange(slot!)}</bdi>
+            </span>
+            <a class="link-action" href={backUrl}>
+              שנה<span class="visually-hidden"> יום או שעה</span>
+            </a>
+          </dd>
+        </div>
+      )
+    }
+    <div>
+      <dt>כתובת</dt>
+      <dd><span>{fullAddress}</span></dd>
+    </div>
+  </dl>
+
+  {
+    showAlternatives && alternatives.length > 0 && (
+      <fieldset class="fieldset booking__alts">
+        <legend class="fieldset__legend">שעות פנויות קרובות</legend>
+        {altGroups.map((g) => (
+          <div class="booking__alt-day">
+            <p class="booking__alt-label" aria-hidden="true">
+              {g.dayLabel}
+            </p>
+            <div class="chips">
+              {g.slots.map((a) => {
+                const id = `alt-${a.date}-${a.label.replace(":", "")}`;
+                return (
+                  <div class="choice chip">
+                    <input type="radio" name="slot" id={id} value={a.value} required />
+                    <label for={id}>
+                      <span dir="ltr">{a.label}</span>
+                      <span class="visually-hidden">, {a.dayLabel}</span>
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+        <p>
+          <a class="link-action" href={allTimesUrl}>
+            לכל השעות הפנויות
+          </a>
+        </p>
+      </fieldset>
+    )
+  }
+
+  <div class="field">
+    <label class="field__label" for="name">{labels.name}</label>
+    <input
+      class="input"
+      id="name"
+      name="name"
+      type="text"
+      autocomplete="name"
+      maxlength={NAME_MAX}
+      value={values.name}
+      required
+      aria-required="true"
+      aria-invalid={errors.name ? "true" : undefined}
+      aria-describedby={describedBy("name")}
+      data-check="name"
+    />
+    {errors.name && <p class="field__error" id="name-error">{errors.name}</p>}
+  </div>
+
+  <div class="field">
+    <label class="field__label" for="phone">{labels.phone}</label>
+    <input
+      class="input input--tel"
+      id="phone"
+      name="phone"
+      type="tel"
+      inputmode="tel"
+      autocomplete="tel"
+      dir="ltr"
+      maxlength="20"
+      placeholder="050-1234567"
+      value={values.phone}
+      required
+      aria-required="true"
+      aria-invalid={errors.phone ? "true" : undefined}
+      aria-describedby={describedBy("phone", "phone-hint")}
+      data-check="phone"
+    />
+    <p class="field__hint" id="phone-hint">נשלח אליו SMS עם אישור התור וקישור לשינוי או ביטול.</p>
+    {errors.phone && <p class="field__error" id="phone-error">{errors.phone}</p>}
+  </div>
+
+  <p class="field__hint booking__privacy">
+    שומרים רק שם וטלפון, ורק לצורך התור. <a href="/privacy">מדיניות פרטיות</a>
+  </p>
+
+  {
+    canSubmit && (
+      <div class="booking__submit">
+        <button class="btn btn--block" type="submit" data-submit>
+          קבע תור <span aria-hidden="true">←</span>
+        </button>
+      </div>
+    )
+  }
+</form>
+
+<script>
+  import { normalizeIsraeliMobile, PHONE_ERRORS } from "../../lib/phone";
+  import { normalizeName } from "../../lib/customer-name";
+
+  const form = document.querySelector<HTMLFormElement>("[data-details-form]");
+  if (form) {
+    // בדיקה ב-blur (design.md 2.3: "בעת שליחה ועל blur, לא תוך כדי הקלדה"). שדה ריק לא מסומן ב-blur.
+    const check = (input: HTMLInputElement) => {
+      const v = input.value;
+      let msg: string | null = null;
+      if (v.trim() !== "") {
+        if (input.dataset.check === "name") {
+          const r = normalizeName(v);
+          if (!r.ok) msg = r.error;
+        } else {
+          const r = normalizeIsraeliMobile(v);
+          if (!r.ok) msg = PHONE_ERRORS[r.error];
+        }
+      }
+      const errId = `${input.id}-error`;
+      let err = document.getElementById(errId);
+      const ids = (input.getAttribute("aria-describedby") ?? "").split(" ").filter((x) => x && x !== errId);
+      if (msg) {
+        if (!err) {
+          err = document.createElement("p");
+          err.className = "field__error";
+          err.id = errId;
+          input.closest(".field")?.appendChild(err);
+        }
+        err.textContent = msg;
+        input.setAttribute("aria-invalid", "true");
+        ids.push(errId);
+      } else {
+        err?.remove();
+        input.removeAttribute("aria-invalid");
+      }
+      if (ids.length) input.setAttribute("aria-describedby", ids.join(" "));
+      else input.removeAttribute("aria-describedby");
+    };
+    for (const input of form.querySelectorAll<HTMLInputElement>("[data-check]")) {
+      input.addEventListener("blur", () => check(input));
+    }
+
+    // מונע שליחה כפולה (לחיצה כפולה הייתה נכשלת על "השעה נתפסה" – על ידי אותו לקוח)
+    let sent = false;
+    const btn = form.querySelector<HTMLButtonElement>("[data-submit]");
+    const label = btn?.innerHTML ?? "";
+    form.addEventListener("submit", (e) => {
+      if (sent) {
+        e.preventDefault();
+        return;
+      }
+      sent = true;
+      if (btn) {
+        btn.setAttribute("aria-busy", "true");
+        btn.textContent = "שומר…";
+      }
+    });
+    // חזרה לדף מהמטמון (כפתור "אחורה") – הטופס שוב פעיל
+    window.addEventListener("pageshow", () => {
+      sent = false;
+      if (btn) {
+        btn.removeAttribute("aria-busy");
+        btn.innerHTML = label;
+      }
+    });
+  }
+</script>

@@ -12,6 +12,7 @@
 import {
   availableDays,
   checkBookable,
+  dayRangesUtc,
   DEFAULT_RULES,
   nearestAvailableDay,
   type AvailabilityInput,
@@ -55,9 +56,37 @@ export interface DayOption {
   /** "יום שלישי 22 בדצמבר" */
   label: string;
   slots: Slot[];
+  /**
+   * open = יש שעה פנויה (אפשר לבחור). full = יש שעות עבודה, אבל אין מקום פנוי למשך התספורת ("מלא").
+   * closed = אין שעות עבודה שעוד לא עברו ולא חסומות – יום סגור, חסום או שהיום כבר נגמר ("סגור").
+   * full/closed מוצגים מושבתים (החלטת הבעלים 2026-12-21).
+   */
+  status: DayStatus;
 }
 
-export function toDayOption(d: DaySlots): DayOption {
+export type DayStatus = "open" | "full" | "closed";
+
+export const DAY_STATUS_TEXT: Record<Exclude<DayStatus, "open">, string> = { full: "מלא", closed: "סגור" };
+
+/** האם נשאר ביום זמן עבודה שעוד לא עבר (כולל המינימום מראש) ושלא מכוסה כולו בחסימות. */
+export function hasWorkingTimeLeft(input: AvailabilityInput, date: string): boolean {
+  const leadMin = input.rules?.leadMin ?? DEFAULT_RULES.leadMin;
+  const earliest = input.now.getTime() + leadMin * 60000;
+  const blocks = [...input.blocks].sort((a, b) => a.start.getTime() - b.start.getTime());
+  for (const r of dayRangesUtc(input.weekly, date)) {
+    let t = Math.max(r.start.getTime(), earliest);
+    const end = r.end.getTime();
+    // מתקדמים לאורך הטווח על פני חסימות שמכסות אותו; אם נשאר רווח – יש זמן עבודה
+    for (const b of blocks) {
+      if (t >= end) break;
+      if (b.start.getTime() <= t && b.end.getTime() > t) t = b.end.getTime();
+    }
+    if (t < end) return true;
+  }
+  return false;
+}
+
+export function toDayOption(d: DaySlots, status: DayStatus = "open"): DayOption {
   const [, m, day] = d.date.split("-").map(Number) as [number, number, number];
   return {
     date: d.date,
@@ -65,12 +94,18 @@ export function toDayOption(d: DaySlots): DayOption {
     dayMonth: `${day}.${m}`,
     label: spokenDate(d.date),
     slots: d.slots,
+    status,
   };
 }
 
-/** ימי החלון שיש בהם לפחות שעה פנויה אחת, לפי הסדר (הקרוב ראשון). ימים בלי שעות לא מוצגים (F3). */
-export function buildDayOptions(days: DaySlots[]): DayOption[] {
-  return days.filter((d) => d.slots.length > 0).map(toDayOption);
+/**
+ * כל ימי החלון, לפי הסדר (הקרוב ראשון). יום בלי שעה פנויה מוצג מושבת, עם "מלא" או "סגור"
+ * (החלטת הבעלים 2026-12-21: כך ברור שהיום תפוס). בלי input – כל יום בלי שעות נחשב "מלא".
+ */
+export function buildDayOptions(days: DaySlots[], input?: AvailabilityInput): DayOption[] {
+  return days.map((d) =>
+    toDayOption(d, d.slots.length > 0 ? "open" : input && !hasWorkingTimeLeft(input, d.date) ? "closed" : "full"),
+  );
 }
 
 /* ---------------- הכתובת ---------------- */
@@ -199,6 +234,7 @@ export interface ServiceStep {
 export interface TimeStep {
   step: 2;
   service: Service;
+  /** כל ימי החלון; ימים בלי שעה פנויה (status full/closed) מוצגים מושבתים */
   days: DayOption[];
   selected: DayOption | null;
   /** השעה שנבחרה קודם (כשחוזרים משלב 3) */
@@ -239,32 +275,28 @@ export function buildBookingView(data: BookingData, q: BookingQuery, now: Date):
     now,
   };
   const all = availableDays(input);
-  const days = buildDayOptions(all);
+  const days = buildDayOptions(all, input);
+  // רק ימים שאפשר לבחור
+  const open = days.filter((d) => d.status === "open");
 
   // שלב 3: נבחרה שעה – בודקים שוב בשרת (F3: "אותם כללים נבדקים גם בצד השרת")
   if (q.time && q.step !== 2) {
-    const back = (err: BookingError) =>
-      ({
+    const r = resolveSlot(input, all, q.day, q.time);
+    if (!r.ok) {
+      return {
         step: "redirect",
         // מחוץ לחלון: לא מחזירים את היום (הוא ממילא לא ברשימה)
-        location: bookingUrl({ service: service.id, day: err === "outside_window" ? null : q.day, err }),
-      }) as const;
-    if (!q.day) return back("not_available");
-    // התווית ייחודית ביום (dedupeLabels), ולכן מזהה משבצת אחת – גם בליל מעבר השעון
-    const slot = all.find((d) => d.date === q.day)?.slots.find((s) => s.label === q.time);
-    const start = slot ? new Date(slot.start) : zonedToUtc(q.day, parseTime(q.time)!);
-    const check = checkBookable(input, start);
-    if (!check.ok) return back(check.reason);
-    if (!slot) return back("not_available");
-    const day = days.find((d) => d.date === q.day)!;
-    return { step: 3, service, day, slot: check.slot };
+        location: bookingUrl({ service: service.id, day: r.reason === "outside_window" ? null : q.day, err: r.reason }),
+      };
+    }
+    return { step: 3, service, day: r.day, slot: r.slot };
   }
 
   // שלב 2
-  let selected: DayOption | null = days[0] ?? null;
+  let selected: DayOption | null = open[0] ?? null;
   let dayNotice: DayNotice = null;
-  if (q.day && days.length > 0) {
-    const exact = days.find((d) => d.date === q.day);
+  if (q.day && open.length > 0) {
+    const exact = open.find((d) => d.date === q.day);
     if (exact) selected = exact;
     else {
       // F3: "אם אין שעה פנויה ביום שנבחר, מוצג היום הפנוי הקרוב"
@@ -272,14 +304,35 @@ export function buildBookingView(data: BookingData, q: BookingQuery, now: Date):
       const inWindow = q.day >= all[0]!.date && q.day <= all[all.length - 1]!.date;
       const near = inWindow ? nearestAvailableDay(all, q.day) : null;
       selected = !inWindow
-        ? days[0]!
-        : (near && days.find((d) => d.date === near.date)) || [...days].reverse().find((d) => d.date < q.day!) || days[0]!;
+        ? open[0]!
+        : (near && open.find((d) => d.date === near.date)) || [...open].reverse().find((d) => d.date < q.day!) || open[0]!;
       dayNotice = { kind: "day_full", requested: q.day, shown: selected.date };
     }
   }
   const selectedTime = q.time && selected?.slots.some((s) => s.label === q.time) ? q.time : null;
 
   return { step: 2, service, days, selected, selectedTime, dayNotice, error: q.error };
+}
+
+/**
+ * יום + שעה (כמו בכתובת) → משבצת שאפשר לקבוע עכשיו, או הסיבה שלא. משמש גם את שלב 3 וגם את השמירה (F4).
+ * all = availableDays(input) (מועבר כדי לא לחשב פעמיים).
+ */
+export function resolveSlot(
+  input: AvailabilityInput,
+  all: DaySlots[],
+  day: string | null,
+  time: string | null,
+): { ok: true; day: DayOption; slot: Slot } | { ok: false; reason: BookingError } {
+  if (!day || !time) return { ok: false, reason: "not_available" };
+  // התווית ייחודית ביום (dedupeLabels), ולכן מזהה משבצת אחת – גם בליל מעבר השעון
+  const daySlots = all.find((d) => d.date === day);
+  const slot = daySlots?.slots.find((s) => s.label === time);
+  const start = slot ? new Date(slot.start) : zonedToUtc(day, parseTime(time)!);
+  const check = checkBookable(input, start);
+  if (!check.ok) return { ok: false, reason: check.reason };
+  if (!slot || !daySlots) return { ok: false, reason: "not_available" };
+  return { ok: true, day: toDayOption(daySlots), slot: check.slot };
 }
 
 /* ---------------- טקסטים ---------------- */
