@@ -143,6 +143,11 @@ describe("מערכת העיצוב (docs/design.md)", () => {
     expect(html + css).not.toContain("fonts.googleapis.com");
   });
 
+  it("[hidden] גובר על display של רכיבים (למשל .btn), וה-✓ לא נכנס לשם הנגיש", () => {
+    expect(css).toMatch(/\[hidden\]\{display:none!important\}/);
+    expect(css).toMatch(/content:"✓"\s*\/\s*""/);
+  });
+
   it("בלי הזהב הישן, ועם צבע המותג ember", () => {
     expect(css.toLowerCase()).not.toContain("#d4a24c");
     expect(css.toLowerCase()).toContain("#e8893a");

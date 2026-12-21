@@ -133,7 +133,7 @@ export function dedupeLabels(slots: Slot[]): Slot[] {
   return slots.filter((s) => (seen.has(s.label) ? false : (seen.add(s.label), true)));
 }
 
-/** כל ימי החלון, כל אחד עם השעות הפנויות שלו (גם ימים בלי שעות – כדי להציג אותם מושבתים). */
+/** כל ימי החלון, כל אחד עם השעות הפנויות שלו (גם ימים בלי שעות; התצוגה מחליטה מה להראות). */
 export function availableDays(input: AvailabilityInput): DaySlots[] {
   const rules = { ...DEFAULT_RULES, ...input.rules };
   return bookingDates(input.now, rules.windowDays).map((date) => ({

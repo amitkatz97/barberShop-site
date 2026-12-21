@@ -43,7 +43,9 @@ const timesSummary = selected ? `${count === 1 ? "שעה פנויה אחת" : `$
         <p>שעות חדשות נפתחות כל יום, כדאי לבדוק שוב מחר.</p>
         {hasOtherServices && (
           <p>
-            <a href={changeServiceUrl}>לבחור תספורת אחרת</a>
+            <a class="link-action" href={changeServiceUrl}>
+              לבחור תספורת אחרת
+            </a>
           </p>
         )}
         {business.phone && (
@@ -67,10 +69,8 @@ const timesSummary = selected ? `${count === 1 ? "שעה פנויה אחת" : `$
                   <span aria-hidden="true" class="day__wd">
                     {d.weekdayShort}
                   </span>
-                  <span aria-hidden="true" class="day__dm">
-                    {d.dayMonth}
-                  </span>
-                  <span class="visually-hidden">{d.label}</span>
+                  <span class="day__dm">{d.dayMonth}</span>
+                  <span class="visually-hidden">, {d.label}</span>
                 </label>
               </div>
             ))}
@@ -135,6 +135,13 @@ const timesSummary = selected ? `${count === 1 ? "שעה פנויה אחת" : `$
 }
 
 <script>
+  // הודעת השגיאה מוצגת פעם אחת: מורידים את err מהכתובת, כדי שרענון או שיתוף לא יציגו אותה שוב
+  const here = new URL(location.href);
+  if (here.searchParams.has("err")) {
+    here.searchParams.delete("err");
+    history.replaceState(null, "", here.pathname + here.search);
+  }
+
   // שיפור הדרגתי: החלפת יום טוענת את רשת השעות של היום מהשרת, בלי מעבר דף. בלי ספריות.
   const form = document.querySelector<HTMLFormElement>("[data-days-form]");
   const status = document.querySelector<HTMLElement>("[data-times-status]");

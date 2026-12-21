@@ -63,7 +63,7 @@ const title = view ? `${titles[view.step]} · קבע תור` : "קבע תור";
             <div class="msg msg--error" role="alert">
               <span class="msg__icon" aria-hidden="true">!</span>
               <div class="msg__body">
-                <p class="msg__title">משהו השתבש בטעינת השעות.</p>
+                <p class="msg__title">{needsAvailability ? "משהו השתבש בטעינת השעות." : "משהו השתבש בטעינת סוגי התספורת."}</p>
                 <p>
                   אפשר לנסות שוב: <a href={Astro.url.pathname + Astro.url.search}>לרענן את הדף</a>.
                 </p>

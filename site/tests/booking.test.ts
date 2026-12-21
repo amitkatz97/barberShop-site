@@ -76,7 +76,6 @@ describe("קריאת הכתובת (לא סומכים על שום ערך)", () =>
   it("ערכים תקינים", () => {
     expect(q({ service: "2", day: "2026-12-22", time: "10:15" })).toEqual({
       serviceId: 2,
-      serviceGiven: true,
       day: "2026-12-22",
       time: "10:15",
       step: null,
@@ -87,9 +86,7 @@ describe("קריאת הכתובת (לא סומכים על שום ערך)", () =>
   it("service: רק מספר שלם חיובי", () => {
     for (const bad of ["0", "-1", "1e3", "2.5", "abc", "1 OR 1=1", "99999999999", "٢"]) {
       expect(q({ service: bad }).serviceId, bad).toBeNull();
-      expect(q({ service: bad }).serviceGiven).toBe(true);
     }
-    expect(q({}).serviceGiven).toBe(false);
     expect(q({ service: " 3 " }).serviceId).toBe(3);
   });
 

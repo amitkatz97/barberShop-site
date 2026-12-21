@@ -213,6 +213,11 @@ main:focus:not(:focus-visible) {
   margin-inline: auto;
 }
 
+/* hidden תמיד מסתיר, גם כשלרכיב יש display משלו (למשל .btn) */
+[hidden] {
+  display: none !important;
+}
+
 .visually-hidden {
   position: absolute !important;
   width: 1px;
@@ -666,7 +671,8 @@ fieldset.fieldset {
   padding-inline-end: var(--sp-10);
 }
 .choice > input:checked + label::after {
-  content: "✓";
+  content: "✓"; /* דפדפנים בלי alt-text ל-content */
+  content: "✓" / ""; /* לא נכנס לשם הנגיש – הבחירה כבר מוקראת כ"מסומן" */
   position: absolute;
   inset-block-start: 50%;
   inset-inline-end: var(--sp-4);

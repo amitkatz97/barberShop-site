@@ -81,8 +81,6 @@ export type BookingError = (typeof BOOKING_ERRORS)[number];
 export interface BookingQuery {
   /** מזהה תקין מבחינת צורה (מספר חיובי). עוד לא נבדק מול המסד. */
   serviceId: number | null;
-  /** נשלח ערך כלשהו ב-service (גם לא תקין) */
-  serviceGiven: boolean;
   /** YYYY-MM-DD תקין, או null */
   day: string | null;
   /** "10:15" מנורמל, או null */
@@ -117,7 +115,7 @@ export function parseBookingQuery(params: URLSearchParams): BookingQuery {
   const errRaw = one("err");
   const error = (BOOKING_ERRORS as readonly string[]).includes(errRaw) ? (errRaw as BookingError) : null;
 
-  return { serviceId, serviceGiven: serviceRaw !== "", day, time, step, error };
+  return { serviceId, day, time, step, error };
 }
 
 /** כתובת של שלב בהזמנה. רק פרמטרים שיש להם ערך. */

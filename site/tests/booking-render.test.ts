@@ -64,6 +64,17 @@ describe("שלב 1 – תספורת", () => {
     expect(html).not.toContain('class="dock"');
   });
 
+  it("כותרת אטומה, בלי הסקריפט של דף הבית (design.md 2.5)", async () => {
+    seedHours();
+    for (const path of ["/book", "/book?service=1"]) {
+      const { html } = await get(path);
+      expect(html.match(/<header[^>]*>/)?.[0], path).toMatch(/class="[^"]*site-header--solid/);
+      expect(html, path).not.toContain("is-over-hero");
+      expect(html, path).not.toContain("IntersectionObserver");
+      expect(html, path).not.toContain("data-header-overlay");
+    }
+  });
+
   it("step=1&service=2: הסוג מסומן, והיום נשמר בטופס", async () => {
     const { main } = await get("/book?step=1&service=2&day=2026-12-22");
     expect(main).toMatch(/id="service-2" value="2" checked/);
@@ -101,7 +112,8 @@ describe("שלב 2 – יום ושעה", () => {
     expect(html).toContain('<meta name="robots" content="noindex, nofollow"');
     expect(main).toContain("שלב 2 מתוך 3 · יום ושעה");
     expect(main).toMatch(/id="day-2026-12-21" value="2026-12-21" checked/);
-    expect(main).toContain('<span class="visually-hidden">יום שני 21 בדצמבר</span>');
+    // WCAG 2.5.3: הטקסט הגלוי ("21.12") בשם הנגיש, ואחריו התאריך המלא לקורא מסך
+    expect(main).toContain('<span class="day__dm">21.12</span><span class="visually-hidden">, יום שני 21 בדצמבר</span>');
     expect(main).toContain("שעות פנויות ביום שני 21 בדצמבר</legend>");
     expect(main).not.toContain('id="day-2026-12-25"'); // ו׳ סגור – לא מוצג
     expect(main).toMatch(/name="time" id="time-0900" value="09:00" required/);
@@ -129,7 +141,7 @@ describe("שלב 2 – יום ושעה", () => {
     const { res, main } = await get("/book?service=1");
     expect(res.status).toBe(200);
     expect(main).toContain("אין כרגע שעות פנויות לתספורת מלאה בשבועיים הקרובים.");
-    expect(main).toContain("לבחור תספורת אחרת");
+    expect(main).toMatch(/<a class="link-action" href="[^"]*">\s*לבחור תספורת אחרת/); // יעד לחיצה 48px
     expect(main).not.toContain('name="time"');
   });
 
@@ -191,7 +203,10 @@ it("תקלה במסד: 503 עם הודעה ברורה", async () => {
   };
   const err = vi.spyOn(console, "error").mockImplementation(() => {});
   const { res, main } = await get("/book?service=1");
-  err.mockRestore();
   expect(res.status).toBe(503);
   expect(main).toContain("משהו השתבש בטעינת השעות.");
+  const step1 = await get("/book");
+  expect(step1.res.status).toBe(503);
+  expect(step1.main).toContain("משהו השתבש בטעינת סוגי התספורת.");
+  err.mockRestore();
 });
