@@ -35,7 +35,7 @@ export interface AvailabilityRules {
 }
 
 /**
- * stepMin: לא נקבע בדרישות. 15 הוא ברירת מחדל זמנית עד החלטה ב-F3.
+ * stepMin = 15 (docs/decisions.md, 2026-12-21).
  * בכל מקרה, שעת סיום של תור קיים או של חסימה מוצעת תמיד כשעת התחלה (בלי "חור").
  */
 export const DEFAULT_RULES: AvailabilityRules = { windowDays: 14, leadMin: 60, stepMin: 15 };
@@ -120,7 +120,17 @@ export function slotsForDate(input: AvailabilityInput, date: string): Slot[] {
       result.set(t, { start: toIsoUtc(start), end: toIsoUtc(new Date(end)), label: formatLocalTime(start) });
     }
   }
-  return [...result.entries()].sort((a, b) => a[0] - b[0]).map(([, s]) => s);
+  return dedupeLabels([...result.entries()].sort((a, b) => a[0] - b[0]).map(([, s]) => s));
+}
+
+/**
+ * ליל החזרה לשעון חורף: השעה 01:00–01:59 קורית פעמיים, ולכן אותה תווית ("01:15") יכולה להופיע פעמיים.
+ * ללקוח מוצגת כל שעה פעם אחת – נשאר המופע הראשון (המוקדם, כמו zonedToUtc). הרשימה ממוינת לפי זמן.
+ * כך גם checkBookable דוחה את המופע השני, והתצוגה והבדיקה בשרת תמיד מסכימות.
+ */
+export function dedupeLabels(slots: Slot[]): Slot[] {
+  const seen = new Set<string>();
+  return slots.filter((s) => (seen.has(s.label) ? false : (seen.add(s.label), true)));
 }
 
 /** כל ימי החלון, כל אחד עם השעות הפנויות שלו (גם ימים בלי שעות – כדי להציג אותם מושבתים). */

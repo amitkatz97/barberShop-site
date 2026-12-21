@@ -1,6 +1,6 @@
 /**
  * D1 מדומה לבדיקות: SQLite בזיכרון (node:sqlite) עם המיגרציות האמיתיות מ-migrations/.
- * מממש רק את מה שהקוד משתמש בו: prepare/bind/first/all/run ו-batch (בטרנזקציה, כמו ב-D1).
+ * מממש רק את מה שהקוד משתמש בו: prepare/bind/first/all/run ו-batch (בטרנזקציה, כמו ב-D1; שאילתות קריאה ב-batch מחזירות שורות).
  */
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
@@ -35,6 +35,14 @@ class Stmt {
   runSync() {
     return this.db.prepare(this.sql).run(...this.args());
   }
+  /** ב-batch: שאילתת קריאה מחזירה שורות (כמו D1), פעולת כתיבה – מספר שינויים. */
+  batchSync() {
+    if (/^\s*(select|with)\b/i.test(this.sql) || /\breturning\b/i.test(this.sql)) {
+      return { success: true, results: this.db.prepare(this.sql).all(...this.args()), meta: { changes: 0 } };
+    }
+    const r = this.runSync();
+    return { success: true, results: [], meta: { changes: Number(r.changes) } };
+  }
 }
 
 export function createTestD1(): { d1: D1Database; raw: DatabaseSync } {
@@ -48,9 +56,9 @@ export function createTestD1(): { d1: D1Database; raw: DatabaseSync } {
     async batch(stmts: Stmt[]) {
       raw.exec("BEGIN");
       try {
-        const out = stmts.map((s) => s.runSync());
+        const out = stmts.map((s) => s.batchSync());
         raw.exec("COMMIT");
-        return out.map((r) => ({ success: true, results: [], meta: { changes: Number(r.changes) } }));
+        return out;
       } catch (e) {
         raw.exec("ROLLBACK");
         throw e;

@@ -1,6 +1,8 @@
-import { defineConfig } from "vitest/config";
+/// <reference types="vitest/config" />
+import { getViteConfig } from "astro/config";
 
-export default defineConfig({
+// getViteConfig: כדי שבדיקות יוכלו לרנדר רכיבי .astro (Astro Container API).
+export default getViteConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",

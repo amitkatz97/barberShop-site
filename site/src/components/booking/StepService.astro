@@ -1,0 +1,83 @@
+---
+/**
+ * שלב 1 – בחירת תספורת (F2). כרטיסי radio בתוך fieldset (design.md 2.3).
+ * טופס GET רגיל: עובד בלי JavaScript, והבחירה נשמרת בכתובת.
+ * מחיר מוצג רק לסוג שהוזן לו מחיר; בלי מחיר – אין שום אזכור.
+ */
+import Steps from "./Steps.astro";
+import type { ServiceStep } from "../../lib/booking";
+
+interface Props {
+  view: ServiceStep;
+}
+const { view } = Astro.props;
+---
+
+<Steps current={1} />
+<a class="link-action booking__back" href="/"><span aria-hidden="true">→</span> חזרה לדף הבית</a>
+<h1 tabindex="-1" autofocus aria-describedby="steps-label">איזו תספורת?</h1>
+
+{
+  view.notice === "service_unavailable" && (
+    <div class="msg" role="status">
+      <span class="msg__icon" aria-hidden="true">i</span>
+      <div class="msg__body">
+        <p>סוג התספורת מהקישור כבר לא זמין להזמנה. אפשר לבחור מהרשימה.</p>
+      </div>
+    </div>
+  )
+}
+
+{
+  view.services.length === 0 ? (
+    <div class="msg" role="status">
+      <span class="msg__icon" aria-hidden="true">i</span>
+      <div class="msg__body">
+        <p class="msg__title">אין כרגע סוגי תספורת להזמנה אונליין.</p>
+        <p>כדאי לנסות שוב מאוחר יותר.</p>
+      </div>
+    </div>
+  ) : (
+    <form method="get" action="/book" class="booking__form">
+      {view.day && <input type="hidden" name="day" value={view.day} />}
+      <fieldset class="fieldset">
+        <legend class="fieldset__legend visually-hidden">סוג התספורת</legend>
+        <div class="choices">
+          {view.services.map((s) => (
+            <div class="choice">
+              <input
+                type="radio"
+                name="service"
+                id={`service-${s.id}`}
+                value={s.id}
+                checked={s.id === view.selectedId}
+                required
+              />
+              <label for={`service-${s.id}`}>
+                <span class="choice__name">{s.name}</span>
+                {s.description && (
+                  <span class="choice__desc">{s.description}</span>
+                )}
+                <span class="choice__meta">
+                  <span class="choice__num">
+                    {s.durationMin}
+                    <small>דקות</small>
+                  </span>
+                  {s.price !== null && (
+                    <span class="choice__num">
+                      ₪{s.price}
+                      <small>מחיר</small>
+                    </span>
+                  )}
+                </span>
+              </label>
+            </div>
+          ))}
+        </div>
+      </fieldset>
+      <button class="btn btn--block" type="submit">
+        המשך לבחירת יום ושעה <span aria-hidden="true">←</span>
+      </button>
+    </form>
+  )
+}

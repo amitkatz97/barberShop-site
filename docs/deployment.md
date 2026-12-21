@@ -42,6 +42,7 @@ npm run dev                # http://localhost:4321
 | `npm run check` / `npm run lint` | בדיקת טיפוסים (`astro check`) |
 | `npm test` | build ואחריו בדיקות vitest: דף הבית נבנה, ספקי הודעות מדומים, פרטי עסק |
 | `npm run db:migrate:local` | מיגרציות D1 מקומיות |
+| `npm run db:seed:local` | נתוני דוגמה ל-D1 המקומי בלבד (שעות קבועות, תור מחר ב-10:00, חסימה בעוד 3 ימים) לבדיקה ידנית של /book. מחליף את השעות הקבועות המקומיות |
 | `npm run db:migrate:staging` | מיגרציות D1 ב-staging (דורש התחברות) |
 | `npm run deploy:staging` | בנייה ופריסה ל-staging (דורש התחברות) |
 | `npm run placeholders` | מייצר מחדש את התמונות הזמניות. **אל תריצו אחרי שהגיעו תמונות אמיתיות**, כי הפקודה דורסת אותן |

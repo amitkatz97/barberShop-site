@@ -1,0 +1,19 @@
+---
+/** מד-שלבים בהזמנה (design.md 2.5): "שלב 2 מתוך 3 · יום ושעה" + פס של 3 מקטעים. */
+interface Props {
+  current: 1 | 2 | 3;
+}
+const { current } = Astro.props;
+const titles = ["תספורת", "יום ושעה", "פרטים"] as const;
+---
+
+<div class="steps">
+  <p class="steps__label" id="steps-label">שלב {current} מתוך 3 · {titles[current - 1]}</p>
+  <ol class="steps__bar" aria-hidden="true">
+    {
+      titles.map((_, i) => (
+        <li class:list={{ "is-done": i + 1 < current }} aria-current={i + 1 === current ? "step" : undefined} />
+      ))
+    }
+  </ol>
+</div>

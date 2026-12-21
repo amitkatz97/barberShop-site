@@ -27,7 +27,8 @@
     "placeholders": "node scripts/generate-placeholders.mjs",
     "deploy:staging": "cf deploy --mode staging",
     "astro": "astro",
-    "db:migrate:staging": "node scripts/d1-migrate.mjs staging"
+    "db:migrate:staging": "node scripts/d1-migrate.mjs staging",
+    "db:seed:local": "node scripts/seed-local-availability.mjs"
   },
   "engines": {
     "node": ">=22.23.4"

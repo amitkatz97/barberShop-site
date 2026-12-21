@@ -610,6 +610,7 @@ fieldset.fieldset {
 }
 .chip > label {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* לא יורש את שתי העמודות של כרטיס הבחירה */
   place-items: center;
   min-width: 5.5rem;
   min-height: var(--tap);

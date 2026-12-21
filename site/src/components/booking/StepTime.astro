@@ -1,0 +1,176 @@
+---
+/**
+ * שלב 2 – בחירת יום ושעה (F3). design.md 5.2: פס ימים → רשת שעות.
+ *
+ * בלי JavaScript: שני טפסי GET. בחירת יום + "הצג שעות" טוענת את השעות של היום מהשרת;
+ * בחירת שעה + "המשך" עוברת לשלב 3. כל המצב בכתובת (service, day, time).
+ * עם JavaScript (שיפור הדרגתי): החלפת יום טוענת רק את רשת השעות, בלי לעבור דף ובלי להזיז את הפוקוס
+ * (WCAG 3.2.2 – שינוי בחירה לא מעביר דף), ומוקראת בהודעה שקטה (aria-live).
+ * ימים בלי שעה פנויה לא מוצגים (F3: "ימים חסומים לא מוצגים בכלל").
+ */
+import Steps from "./Steps.astro";
+import { business } from "../../config/business";
+import { bookingUrl, dayFullMessage, ERROR_MESSAGES, type TimeStep } from "../../lib/booking";
+
+interface Props {
+  view: TimeStep;
+  now: Date;
+  /** יש עוד סוגי תספורת (בשביל "לבחור תספורת אחרת" כשאין שעות) */
+  hasOtherServices: boolean;
+}
+const { view, now, hasOtherServices } = Astro.props;
+const { service, days, selected } = view;
+const changeServiceUrl = bookingUrl({ step: 1, service: service.id, day: selected?.date ?? null });
+const count = selected?.slots.length ?? 0;
+const timesSummary = selected ? `${count === 1 ? "שעה פנויה אחת" : `${count} שעות פנויות`} ב${selected.label}` : "";
+---
+
+<Steps current={2} />
+<a class="link-action booking__back" href={changeServiceUrl}><span aria-hidden="true">→</span> חזרה לבחירת תספורת</a>
+<h1 tabindex="-1" autofocus={!view.error} aria-describedby="steps-label">מתי נוח לך?</h1>
+
+<p class="booking__summary">
+  <span><strong>{service.name}</strong> · {service.durationMin} דקות</span>
+  <a class="link-action" href={changeServiceUrl}>שנה<span class="visually-hidden"> תספורת</span></a>
+</p>
+
+{
+  !selected ? (
+    <div class="msg" role="status">
+      <span class="msg__icon" aria-hidden="true">i</span>
+      <div class="msg__body">
+        <p class="msg__title">אין כרגע שעות פנויות ל{service.name} בשבועיים הקרובים.</p>
+        <p>שעות חדשות נפתחות כל יום, כדאי לבדוק שוב מחר.</p>
+        {hasOtherServices && (
+          <p>
+            <a href={changeServiceUrl}>לבחור תספורת אחרת</a>
+          </p>
+        )}
+        {business.phone && (
+          <p>
+            אפשר גם להתקשר: <a href={`tel:${business.phone.replace(/[^\d+]/g, "")}`} dir="ltr">{business.phone}</a>
+          </p>
+        )}
+      </div>
+    </div>
+  ) : (
+    <>
+      <form method="get" action="/book" class="booking__form" data-days-form>
+        <input type="hidden" name="service" value={service.id} />
+        <fieldset class="fieldset">
+          <legend class="fieldset__legend">יום</legend>
+          <div class="days" data-days>
+            {days.map((d) => (
+              <div class="choice chip">
+                <input type="radio" name="day" id={`day-${d.date}`} value={d.date} checked={d.date === selected.date} />
+                <label for={`day-${d.date}`}>
+                  <span aria-hidden="true" class="day__wd">
+                    {d.weekdayShort}
+                  </span>
+                  <span aria-hidden="true" class="day__dm">
+                    {d.dayMonth}
+                  </span>
+                  <span class="visually-hidden">{d.label}</span>
+                </label>
+              </div>
+            ))}
+          </div>
+        </fieldset>
+        <button class="btn btn--ghost" type="submit" data-days-submit>
+          הצג שעות
+        </button>
+      </form>
+
+      <p class="visually-hidden" aria-live="polite" data-times-status />
+
+      <section id="times" class="booking__times" data-summary={timesSummary} data-day={selected.date} aria-labelledby="times-legend">
+        {view.error && (
+          <div class="msg msg--error" role="alert" tabindex="-1" autofocus>
+            <span class="msg__icon" aria-hidden="true">!</span>
+            <div class="msg__body">
+              <p>{ERROR_MESSAGES[view.error]}</p>
+            </div>
+          </div>
+        )}
+        {view.dayNotice && (
+          <div class="msg" role="status">
+            <span class="msg__icon" aria-hidden="true">i</span>
+            <div class="msg__body">
+              <p>{dayFullMessage(view.dayNotice, now)}</p>
+            </div>
+          </div>
+        )}
+        <form method="get" action="/book" class="booking__form">
+          <input type="hidden" name="service" value={service.id} />
+          <input type="hidden" name="day" value={selected.date} />
+          <fieldset class="fieldset">
+            <legend class="fieldset__legend" id="times-legend">
+              שעות פנויות ב{selected.label}
+            </legend>
+            <div class="chips">
+              {selected.slots.map((s) => (
+                <div class="choice chip">
+                  <input
+                    type="radio"
+                    name="time"
+                    id={`time-${s.label.replace(":", "")}`}
+                    value={s.label}
+                    checked={s.label === view.selectedTime}
+                    required
+                  />
+                  <label for={`time-${s.label.replace(":", "")}`}>
+                    <span dir="ltr">{s.label}</span>
+                  </label>
+                </div>
+              ))}
+            </div>
+          </fieldset>
+          <button class="btn btn--block" type="submit">
+            המשך <span aria-hidden="true">←</span>
+          </button>
+        </form>
+      </section>
+    </>
+  )
+}
+
+<script>
+  // שיפור הדרגתי: החלפת יום טוענת את רשת השעות של היום מהשרת, בלי מעבר דף. בלי ספריות.
+  const form = document.querySelector<HTMLFormElement>("[data-days-form]");
+  const status = document.querySelector<HTMLElement>("[data-times-status]");
+  if (form && status && "fetch" in window && "DOMParser" in window) {
+    const submit = form.querySelector<HTMLButtonElement>("[data-days-submit]");
+    if (submit) submit.hidden = true;
+    let ctrl: AbortController | null = null;
+
+    form.addEventListener("change", async () => {
+      const params = new URLSearchParams();
+      for (const [k, v] of new FormData(form)) params.append(k, String(v));
+      const url = `/book?${params}`;
+      const chosen = params.get("day");
+      ctrl?.abort();
+      ctrl = new AbortController();
+      const times = document.getElementById("times");
+      times?.setAttribute("aria-busy", "true");
+      try {
+        const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: "text/html" } });
+        if (!res.ok || res.redirected) throw new Error(String(res.status));
+        const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+        const next = doc.getElementById("times");
+        // היום התמלא בינתיים (השרת הציג יום אחר) – טוענים את כל הדף, כדי שהכל יתאים
+        if (!next || !times || next.dataset.day !== chosen) throw new Error("day changed");
+        times.replaceWith(next);
+        history.replaceState(null, "", url);
+        status.textContent = next.dataset.summary ?? "";
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return;
+        form.submit();
+      } finally {
+        document.getElementById("times")?.removeAttribute("aria-busy");
+      }
+    });
+
+    // היום שנבחר תמיד גלוי בפס הגלילה
+    form.querySelector("input:checked")?.parentElement?.scrollIntoView({ block: "nearest", inline: "center" });
+  }
+</script>
