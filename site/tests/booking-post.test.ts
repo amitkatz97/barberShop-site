@@ -245,7 +245,14 @@ describe("GET /book/done – מסך האישור", () => {
     expect(gUrl.searchParams.get("text")).toBe("תספורת מלאה – קובי טולדנו עיצוב שיער");
     expect(gUrl.searchParams.get("details")).toContain(`${ORIGIN}/my/${code}`);
     expect(gUrl.toString()).not.toMatch(/ישראל|0501234567|972501234567/);
-    expect(main).toMatch(new RegExp(`<a class="btn btn--ghost" href="/book/calendar.ics\\?code=${code}" download>\\s*הורד קובץ יומן <bdi dir="ltr">\\(iPhone / Outlook\\)</bdi>`));
+    expect(main).toMatch(new RegExp(`<a class="btn btn--ghost" href="/book/calendar.ics\\?code=${code}" aria-describedby="ics-help">\\s*הורד קובץ יומן <bdi dir="ltr">\\(iPhone / Outlook\\)</bdi>`));
+  });
+
+  it("F5: בלי download, ועם שורת עזרה לדפדפנים בתוך אפליקציות", async () => {
+    const { res: p } = await post(valid);
+    const { main } = await done(p.headers.get("location")!);
+    expect(main).not.toMatch(/calendar\.ics[^>]*download/);
+    expect(main).toContain('<p class="field__hint booking-done__ics-help" id="ics-help">לא נפתח? פתח את האתר בספארי או בכרום.</p>');
   });
 
   it("קוד שגוי / חסר / תור מבוטל: 404 'התור לא נמצא', בלי מידע", async () => {

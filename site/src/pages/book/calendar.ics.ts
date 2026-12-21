@@ -55,7 +55,8 @@ export const GET: APIRoute = async ({ request, url }) => {
     headers: {
       ...BASE_HEADERS,
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${icsFilename(localDateOf(start))}"`,
+      // inline: ספארי באייפון מציג "הוסף ליומן" במקום לשמור קובץ ב-Files (QA, F5)
+      "Content-Disposition": `inline; filename="${icsFilename(localDateOf(start))}"`,
     },
   });
 };

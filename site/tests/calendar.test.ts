@@ -163,12 +163,12 @@ describe("GET /book/calendar.ics", () => {
     return GET({ request, url } as never) as Promise<Response>;
   }
 
-  it("200: text/calendar, הורדה עם שם ASCII, no-store, noindex, no-referrer; תוכן תקין בלי פרטים אישיים", async () => {
+  it("200: text/calendar, inline עם שם ASCII, no-store, noindex, no-referrer; תוכן תקין בלי פרטים אישיים", async () => {
     const code = await seed();
     const res = await get(`/book/calendar.ics?code=${code}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
-    expect(res.headers.get("content-disposition")).toBe('attachment; filename="kobi-toledano-2026-12-22.ics"');
+    expect(res.headers.get("content-disposition")).toBe('inline; filename="kobi-toledano-2026-12-22.ics"');
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(res.headers.get("x-robots-tag")).toBe("noindex");
     expect(res.headers.get("referrer-policy")).toBe("no-referrer");
