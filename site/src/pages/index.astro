@@ -42,7 +42,7 @@ const schema = {
 
   <!-- פרק 1: תמונה קבועה + פתיח + "על המספרה" -->
   <Stage label="פתיח" desktop={images.hero} mobile={images.heroMobile} priority>
-    <div class="wrap hero">
+    <div class="wrap hero" data-header-overlay>
       <p class="eyebrow">{business.address.street} · {business.address.city}</p>
       <h1 class="hero__title">
         {heroText.titleStart}<br /><em>{heroText.titleAccent}</em>
@@ -81,7 +81,7 @@ const schema = {
       <div class="block__head">
         <h2 id="gallery-title" class="block__title">מהכיסא של קובי</h2>
       </div>
-      <Gallery labelledby="gallery-title" />
+      <Gallery />
     </div>
   </section>
 
@@ -146,8 +146,14 @@ const schema = {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    padding-block: 7rem 3.5rem;
+    /* במובייל: מקום לכפתור הצף (56px + 1rem), כדי שלא יכסה את כפתורי הפתיח */
+    padding-block: 7rem 6.5rem;
     text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+  }
+  @media (min-width: 48rem) {
+    .hero {
+      padding-bottom: 3.5rem;
+    }
   }
   .hero__title {
     font-size: var(--fs-hero);
@@ -167,8 +173,16 @@ const schema = {
   .hero .btn {
     text-shadow: none;
   }
+  /* במובייל הכפתור הצף מסתיר את החיווי – מוצג רק מ-48rem */
   .scroll-cue {
-    display: flex;
+    display: none;
+  }
+  @media (min-width: 48rem) {
+    .scroll-cue {
+      display: flex;
+    }
+  }
+  .scroll-cue {
     align-items: center;
     gap: 0.6rem;
     margin: var(--sp-10) 0 0;

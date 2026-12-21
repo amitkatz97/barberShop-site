@@ -106,6 +106,30 @@ describe("מערכת העיצוב (docs/design.md)", () => {
   it("כפתור צף בדף הבית, ולא בעמוד ההזמנה", () => {
     expect(html).toContain('class="dock"');
     expect(book).not.toContain('class="dock"');
+    expect(existsSync(join(clientDir, "design-preview")), "design-preview נמחק").toBe(false);
+  });
+
+  it("הכותרת אטומה כברירת מחדל; הסקריפט שהופך אותה לשקופה – רק בדף הבית", () => {
+    const header = (h: string) => h.match(/<header[^>]*>/)?.[0] ?? "";
+    expect(header(html)).toMatch(/class="[^"]*site-header--solid/);
+    expect(header(html)).not.toContain("is-over-hero");
+    expect(html).toContain("IntersectionObserver");
+    expect(html).toContain("data-header-overlay");
+    expect(header(book)).toMatch(/class="[^"]*site-header--solid/);
+    for (const p of ["book", "book/done", "my", "accessibility", "privacy"]) {
+      expect(readFileSync(join(clientDir, p, "index.html"), "utf-8"), p).not.toContain("IntersectionObserver");
+    }
+  });
+
+  it("שם הלוגו הנגיש מכיל את הטקסט הגלוי (WCAG 2.5.3)", () => {
+    const brand = html.match(/<a class="brand"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
+    expect(brand).not.toContain("aria-label");
+    expect(brand).toContain("קובי טולדנו");
+    expect(brand).toContain("לדף הבית");
+  });
+
+  it("הכפתור הצף בתוך nav עם שם", () => {
+    expect(html).toMatch(/<nav class="dock"[^>]*aria-label="קביעת תור"/);
   });
 
   it("קישור דילוג לתוכן", () => {

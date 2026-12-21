@@ -2,28 +2,33 @@
 import { business } from "../config/business";
 
 interface Props {
-  /** overlay – שקופה מעל הצילום (דף הבית), solid – אטומה, admin – אזור הניהול. */
+  /**
+   * overlay – דף הבית: אטומה כברירת מחדל, ושקופה רק כל עוד הפתיח (data-header-overlay) בתצוגה.
+   * solid – אטומה תמיד. admin – אזור הניהול.
+   */
   variant?: "overlay" | "solid" | "admin";
 }
 const { variant = "solid" } = Astro.props;
 const isAdmin = variant === "admin";
+const isOverlay = variant === "overlay";
 ---
 
-<header class:list={["site-header", `site-header--${variant}`]}>
-  <a
-    class="brand"
-    href={isAdmin ? "/admin" : "/"}
-    aria-label={isAdmin ? `ניהול – ${business.name}` : `${business.name} – לדף הבית`}
-  >
+<!-- ברירת המחדל תמיד אטומה (גם בלי JavaScript). ראו design.md 2.5. -->
+<header class:list={["site-header", "site-header--solid", { "site-header--home": isOverlay }]} id="site-header">
+  <a class="brand" href={isAdmin ? "/admin" : "/"}>
     {
       isAdmin ? (
         <span class="brand__name brand__name--admin">ניהול · {business.shortName}</span>
       ) : business.logo ? (
-        <img class="brand__logo" src={business.logo} alt={business.name} height="36" />
+        <>
+          <img class="brand__logo" src={business.logo} alt={business.name} height="36" />
+          <span class="visually-hidden"> – לדף הבית</span>
+        </>
       ) : (
         <>
           <span class="brand__name">{business.shortName}</span>
           <span class="brand__sub">עיצוב שיער · {business.address.city}</span>
+          <span class="visually-hidden"> – לדף הבית</span>
         </>
       )
     }
@@ -46,6 +51,24 @@ const isAdmin = variant === "admin";
   }
 </header>
 
+{
+  isOverlay && (
+    <script is:inline>
+      // הכותרת שקופה רק כל עוד הפתיח בתצוגה; אחר כך חוזרת להיות אטומה. בלי JS – אטומה תמיד.
+      // הסקריפט רץ לפני ש-main נטען, ולכן מחכים ל-DOMContentLoaded.
+      document.addEventListener("DOMContentLoaded", function () {
+        var h = document.getElementById("site-header");
+        var zone = document.querySelector("[data-header-overlay]");
+        if (!h || !zone || !("IntersectionObserver" in window)) return;
+        new IntersectionObserver(
+          function (e) { h.classList.toggle("is-over-hero", e[0].isIntersecting); },
+          { rootMargin: "-" + h.offsetHeight + "px 0px 0px 0px" }
+        ).observe(zone);
+      });
+    </script>
+  )
+}
+
 <style>
   .site-header {
     position: fixed;
@@ -60,15 +83,24 @@ const isAdmin = variant === "admin";
     padding: max(0.6rem, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 0.6rem
       max(var(--gutter), env(safe-area-inset-left));
   }
-  /* דף הבית: מעל הצילום */
-  .site-header--overlay {
-    background: linear-gradient(to bottom, rgba(15, 13, 11, 0.85), rgba(15, 13, 11, 0));
-  }
-  /* שאר הדפים */
-  .site-header--solid,
-  .site-header--admin {
-    background: var(--night);
+  /* ברירת מחדל: אטומה */
+  .site-header--solid {
+    background-color: var(--night);
     border-bottom: 1px solid var(--line);
+  }
+  /* דף הבית: שקופה (עם גרדיאנט) רק כשהסקריפט מסמן שהפתיח בתצוגה */
+  .site-header--home {
+    background-image: linear-gradient(to bottom, rgba(15, 13, 11, 0.85), rgba(15, 13, 11, 0));
+    transition: background-color var(--dur) ease, border-color var(--dur) ease;
+  }
+  .site-header--home.is-over-hero {
+    background-color: transparent;
+    border-bottom-color: transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .site-header--home {
+      transition: none;
+    }
   }
 
   .brand {
@@ -92,13 +124,19 @@ const isAdmin = variant === "admin";
     font-size: 1.125rem;
   }
   .brand__sub {
-    font-size: 0.7rem;
+    font-size: var(--fs-label);
     font-weight: 500;
     line-height: 1.4;
     letter-spacing: 0.18em;
     color: var(--muted);
     margin-top: 0.2rem;
     white-space: nowrap;
+  }
+  /* ב-360px ה-label ב-13px עם ריווח .18em צפוף מדי ליד "התור שלי" */
+  @media (max-width: 47.99rem) {
+    .brand__sub {
+      letter-spacing: 0.08em;
+    }
   }
   .brand__logo {
     height: 36px;

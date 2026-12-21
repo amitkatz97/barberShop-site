@@ -17,13 +17,17 @@ interface Props {
 }
 const { id, label, desktop, mobile, priority = false } = Astro.props;
 const mobileMedia = "(max-width: 47.99rem)";
+const mimeOf = (src: string) =>
+  ({ webp: "image/webp", avif: "image/avif", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" })[
+    src.split(".").pop()!.toLowerCase()
+  ];
 ---
 
 <section class="stage" id={id} aria-label={label}>
   <div class="stage__media">
     <picture>
       {mobile.avif && <source media={mobileMedia} srcset={mobile.avif} type="image/avif" width={mobile.width} height={mobile.height} />}
-      <source media={mobileMedia} srcset={mobile.src} width={mobile.width} height={mobile.height} />
+      <source media={mobileMedia} srcset={mobile.src} type={mimeOf(mobile.src)} width={mobile.width} height={mobile.height} />
       {desktop.avif && <source srcset={desktop.avif} type="image/avif" />}
       <img
         src={desktop.src}

@@ -58,11 +58,11 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
     <Footer />
     {
       dock && (
-        <div class="dock">
+        <nav class="dock" aria-label="קביעת תור">
           <a class="btn" href="/book">
             קבע תור · פחות מדקה
           </a>
-        </div>
+        </nav>
       )
     }
   </body>
