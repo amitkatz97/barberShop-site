@@ -161,6 +161,16 @@ describe("שליחה", () => {
     expect(await with_(async () => Promise.reject(new Error("net")))).toEqual({ outcome: "failed", status: null });
   });
 
+  it("endpoint מחוץ לרשימה בזמן השליחה → gone, בלי שום בקשה", async () => {
+    const v = await newVapid();
+    const s = await newSubscriber();
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 201 }));
+    for (const endpoint of ["https://evil.example/push", "https://api.push.apple.com/x", "http://fcm.googleapis.com/x", "https://169.254.169.254/latest"]) {
+      expect(await sendWebPush({ endpoint, ...s.keys }, "x", v, { fetchImpl: fetchImpl as never })).toEqual({ outcome: "gone", status: null });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("שרת שנתקע → נכשל אחרי ה-timeout (abort), לא מחכים לנצח", async () => {
     const v = await newVapid();
     const s = await newSubscriber();
