@@ -18,6 +18,8 @@ import {
   deviceCookie,
   findByManageCode,
   generateDeviceToken,
+  codeFromFormKey,
+  generateFormKey,
   generateManageCode,
   hashDeviceToken,
   hashManageCode,
@@ -177,6 +179,8 @@ describe("submitBooking – כל הזרימה", () => {
     time: "10:15",
     name: "ישראל ישראלי",
     phone: "050-1234567",
+    formKey: null,
+    timeInvalid: false,
     ...patch,
   });
   const ctx = (bucket = "booking:ip:test") => ({ db: d1, now: NOW, rateBucket: bucket, deviceToken: generateDeviceToken() });
@@ -273,6 +277,69 @@ describe("submitBooking – כל הזרימה", () => {
     expect((await submitBooking(ctx("booking:ip:other"), form())).kind).toBe("booked");
   });
 
+  it("שליחה חוזרת של אותו טופס (אותו fk ואותם פרטים): אותו תור ואותו קוד, בלי תור נוסף", async () => {
+    seedHours();
+    const fk = generateFormKey();
+    const a = await submitBooking(ctx(), form({ formKey: fk }));
+    const b = await submitBooking(ctx(), form({ formKey: fk, phone: "+972 50 123 4567" })); // אותו מספר, צורה אחרת
+    expect(a.kind).toBe("booked");
+    expect(b).toMatchObject({ kind: "booked", duplicate: true });
+    if (a.kind !== "booked" || b.kind !== "booked") return;
+    expect(b.code).toBe(a.code);
+    expect(b.appointmentId).toBe(a.appointmentId);
+    expect(a.code).toBe(await codeFromFormKey(fk));
+    expect(count()).toBe(1);
+  });
+
+  it("שתי שליחות מקבילות של אותו טופס (לחיצה כפולה בלי JS): שתיהן לאותו אישור", async () => {
+    seedHours();
+    const fk = generateFormKey();
+    const [a, b] = await Promise.all([submitBooking(ctx("d:1"), form({ formKey: fk })), submitBooking(ctx("d:2"), form({ formKey: fk }))]);
+    expect([a.kind, b.kind]).toEqual(["booked", "booked"]);
+    expect([a, b].filter((x) => x.kind === "booked" && x.duplicate)).toHaveLength(1);
+    expect(count()).toBe(1);
+  });
+
+  it("אותו fk עם פרטים אחרים (שעה / טלפון / תספורת): לא מחזיר את התור הקיים", async () => {
+    seedHours();
+    const fk = generateFormKey();
+    const a = await submitBooking(ctx(), form({ formKey: fk }));
+    expect(a.kind).toBe("booked");
+    // טלפון אחר, אותה שעה → השעה תפוסה (409), בלי קוד
+    const otherPhone = await submitBooking(ctx(), form({ formKey: fk, phone: "0527654321" }));
+    expect(otherPhone).toMatchObject({ kind: "form", status: 409 });
+    // תספורת אחרת, אותה שעה → 409
+    expect(await submitBooking(ctx(), form({ formKey: fk, serviceId: 2 }))).toMatchObject({ kind: "form", status: 409 });
+    // שעה אחרת עם אותו fk → תור חדש, עם קוד אקראי (לא הקוד של התור הראשון)
+    const other = await submitBooking(ctx(), form({ formKey: fk, time: "11:30" }));
+    expect(other).toMatchObject({ kind: "booked" });
+    if (a.kind === "booked" && other.kind === "booked") {
+      expect(other.duplicate).toBeUndefined();
+      expect(other.code).not.toBe(a.code);
+    }
+    expect(count()).toBe(2);
+  });
+
+  it("תור שבוטל: שליחה חוזרת לא מחזירה אותו", async () => {
+    seedHours();
+    const fk = generateFormKey();
+    await submitBooking(ctx(), form({ formKey: fk }));
+    raw.prepare("UPDATE appointments SET status = 'cancelled_by_customer'").run();
+    const again = await submitBooking(ctx(), form({ formKey: fk }));
+    expect(again).toMatchObject({ kind: "booked" });
+    expect(again.kind === "booked" && again.duplicate).toBeFalsy();
+  });
+
+  it("שעה לא תקינה (25:00): הודעה כללית, בלי להציג את הערך", async () => {
+    seedHours();
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ service: "1", day: "2026-12-22", time: "25:00", name: "ישראל", phone: "0501234567" })) f.set(k, v);
+    const parsed = parseDetailsForm(f);
+    expect(parsed).toMatchObject({ time: null, timeInvalid: true });
+    const r = await submitBooking(ctx(), parsed);
+    expect(r.kind === "form" && r.state.alert?.text).toBe("השעה שבחרת לא תקינה, והתור לא נקבע.");
+  });
+
   it("parseDetailsForm: slot גובר על day+time; ערכים זדוניים נזרקים", () => {
     const f = new FormData();
     f.set("service", "1");
@@ -286,7 +353,15 @@ describe("submitBooking – כל הזרימה", () => {
     bad.set("service", "1' OR 1=1");
     bad.set("day", "2026-02-30");
     bad.set("time", "<b>");
-    expect(parseDetailsForm(bad)).toMatchObject({ serviceId: null, day: null, time: null, name: "", phone: "" });
+    expect(parseDetailsForm(bad)).toMatchObject({ serviceId: null, day: null, time: null, name: "", phone: "", formKey: null });
+    for (const t of ["25:00", "99:99", "12:60", "24:00"]) {
+      const g = new FormData();
+      g.set("time", t);
+      expect(parseDetailsForm(g), t).toMatchObject({ time: null, timeInvalid: true });
+    }
+    const k = new FormData();
+    k.set("fk", "short");
+    expect(parseDetailsForm(k).formKey).toBeNull();
   });
 });
 

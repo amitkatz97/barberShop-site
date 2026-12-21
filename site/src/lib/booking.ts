@@ -57,33 +57,50 @@ export interface DayOption {
   label: string;
   slots: Slot[];
   /**
-   * open = יש שעה פנויה (אפשר לבחור). full = יש שעות עבודה, אבל אין מקום פנוי למשך התספורת ("מלא").
-   * closed = אין שעות עבודה שעוד לא עברו ולא חסומות – יום סגור, חסום או שהיום כבר נגמר ("סגור").
-   * full/closed מוצגים מושבתים (החלטת הבעלים 2026-12-21).
+   * open = יש שעה פנויה (אפשר לבחור).
+   * full = נשארו שעות עבודה שאפשר לקבוע בהן, ותורים קיימים תופסים אותן ("מלא").
+   * none = נשארו שעות עבודה, אבל אין בהן תור אפשרי: הן בתוך השעה שלפני (רק היום), או קצרות מהתספורת ("אין תורים").
+   * closed = לא נשארו ביום שעות עבודה: יום בלי שעות, חסום, או שהיום כבר אחרי שעת הסגירה ("סגור").
+   * full/none/closed מוצגים מושבתים (החלטת הבעלים 2026-12-21).
    */
   status: DayStatus;
 }
 
-export type DayStatus = "open" | "full" | "closed";
+export type DayStatus = "open" | "full" | "none" | "closed";
 
-export const DAY_STATUS_TEXT: Record<Exclude<DayStatus, "open">, string> = { full: "מלא", closed: "סגור" };
+export const DAY_STATUS_TEXT: Record<Exclude<DayStatus, "open">, string> = { full: "מלא", none: "אין תורים", closed: "סגור" };
 
-/** האם נשאר ביום זמן עבודה שעוד לא עבר (כולל המינימום מראש) ושלא מכוסה כולו בחסימות. */
-export function hasWorkingTimeLeft(input: AvailabilityInput, date: string): boolean {
-  const leadMin = input.rules?.leadMin ?? DEFAULT_RULES.leadMin;
-  const earliest = input.now.getTime() + leadMin * 60000;
-  const blocks = [...input.blocks].sort((a, b) => a.start.getTime() - b.start.getTime());
-  for (const r of dayRangesUtc(input.weekly, date)) {
-    let t = Math.max(r.start.getTime(), earliest);
-    const end = r.end.getTime();
-    // מתקדמים לאורך הטווח על פני חסימות שמכסות אותו; אם נשאר רווח – יש זמן עבודה
-    for (const b of blocks) {
-      if (t >= end) break;
-      if (b.start.getTime() <= t && b.end.getTime() > t) t = b.end.getTime();
-    }
-    if (t < end) return true;
+/** שעות העבודה של יום (UTC) מרגע from והלאה, בלי החסימות. */
+export function workingTimeFrom(input: AvailabilityInput, date: string, from: number): Interval[] {
+  let parts: Interval[] = dayRangesUtc(input.weekly, date)
+    .filter((r) => r.end.getTime() > from)
+    .map((r) => ({ start: new Date(Math.max(r.start.getTime(), from)), end: r.end }));
+  for (const b of input.blocks) {
+    const bs = b.start.getTime();
+    const be = b.end.getTime();
+    parts = parts.flatMap((p) => {
+      const ps = p.start.getTime();
+      const pe = p.end.getTime();
+      if (be <= ps || bs >= pe) return [p];
+      const out: Interval[] = [];
+      if (bs > ps) out.push({ start: p.start, end: new Date(bs) });
+      if (be < pe) out.push({ start: new Date(be), end: p.end });
+      return out;
+    });
   }
-  return false;
+  return parts;
+}
+
+/** הסטטוס של יום בלי שעה פנויה (ראו DayOption.status). */
+export function emptyDayStatus(input: AvailabilityInput, date: string): Exclude<DayStatus, "open"> {
+  const now = input.now.getTime();
+  if (workingTimeFrom(input, date, now).length === 0) return "closed";
+  const leadMin = input.rules?.leadMin ?? DEFAULT_RULES.leadMin;
+  const bookable = workingTimeFrom(input, date, now + leadMin * 60000);
+  const booked = bookable.some((w) =>
+    input.appointments.some((a) => a.start.getTime() < w.end.getTime() && w.start.getTime() < a.end.getTime()),
+  );
+  return booked ? "full" : "none";
 }
 
 export function toDayOption(d: DaySlots, status: DayStatus = "open"): DayOption {
@@ -99,12 +116,12 @@ export function toDayOption(d: DaySlots, status: DayStatus = "open"): DayOption 
 }
 
 /**
- * כל ימי החלון, לפי הסדר (הקרוב ראשון). יום בלי שעה פנויה מוצג מושבת, עם "מלא" או "סגור"
+ * כל ימי החלון, לפי הסדר (הקרוב ראשון). יום בלי שעה פנויה מוצג מושבת, עם "מלא", "אין תורים" או "סגור"
  * (החלטת הבעלים 2026-12-21: כך ברור שהיום תפוס). בלי input – כל יום בלי שעות נחשב "מלא".
  */
 export function buildDayOptions(days: DaySlots[], input?: AvailabilityInput): DayOption[] {
   return days.map((d) =>
-    toDayOption(d, d.slots.length > 0 ? "open" : input && !hasWorkingTimeLeft(input, d.date) ? "closed" : "full"),
+    toDayOption(d, d.slots.length > 0 ? "open" : input ? emptyDayStatus(input, d.date) : "full"),
   );
 }
 

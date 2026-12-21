@@ -88,6 +88,8 @@ const focusErrors = !alert && errorList.length > 0;
 
 <form method="post" action="/book" class="booking__form booking__details" novalidate data-details-form>
   <input type="hidden" name="service" value={service.id} />
+  {/* מפתח חד-פעמי לטופס: שליחה חוזרת שלו מגיעה לאותו מסך אישור (src/lib/manage-code.ts) */}
+  <input type="hidden" name="fk" value={state.formKey} />
   {
     hasSlot && (
       <>

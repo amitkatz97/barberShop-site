@@ -23,6 +23,7 @@ import {
   DEVICE_COOKIE,
   deviceCookie,
   generateDeviceToken,
+  generateFormKey,
   ipBucket,
   isWellFormedDeviceToken,
   manageUrl,
@@ -72,16 +73,19 @@ if (isPost) {
       return new Response(null, { status: 303, headers: { Location: outcome.location, "Cache-Control": NO_STORE } });
     }
     if (outcome.kind === "booked") {
-      // SMS ברקע, אחרי שהתשובה נשלחה (F4: "ההודעה לא מעכבת את מסך האישור")
-      const task = sendBookingConfirmation(cfg, {
-        appointmentId: outcome.appointmentId,
-        phone: outcome.phone,
-        start: outcome.start,
-        link: manageUrl(Astro.url.origin, outcome.code),
-      });
-      const cf = (Astro.locals as { cfContext?: ExecutionContext }).cfContext;
-      if (cf) cf.waitUntil(task);
-      else void task;
+      // SMS ברקע, אחרי שהתשובה נשלחה (F4: "ההודעה לא מעכבת את מסך האישור").
+      // שליחה חוזרת של אותו טופס – אותו תור, בלי SMS נוסף.
+      if (!outcome.duplicate) {
+        const task = sendBookingConfirmation(cfg, {
+          appointmentId: outcome.appointmentId,
+          phone: outcome.phone,
+          start: outcome.start,
+          link: manageUrl(Astro.url.origin, outcome.code),
+        });
+        const cf = (Astro.locals as { cfContext?: ExecutionContext }).cfContext;
+        if (cf) cf.waitUntil(task);
+        else void task;
+      }
       const headers = new Headers({
         Location: `/book/done?code=${outcome.code}`,
         "Cache-Control": NO_STORE,
@@ -121,6 +125,7 @@ if (isPost) {
       alert: null,
       alternatives: [],
       requestedDay: view.day.date,
+      formKey: generateFormKey(),
     };
   }
 }
@@ -267,8 +272,12 @@ const failedMsg = isPost
     text-decoration: underline;
     text-underline-offset: .2em;
   }
-  /* design.md 5.2: "קבע תור" sticky לתחתית במובייל */
+  /* design.md 5.2: "קבע תור" sticky לתחתית במובייל.
+     scroll-padding-bottom: שדה או קישור שמקבלים פוקוס (טאב) נגללים מעל הכפתור, ולא מתחתיו (WCAG 2.4.11) */
   @media (max-width: 47.99rem) {
+    html:has(.booking__submit) {
+      scroll-padding-bottom: calc(var(--tap) + max(1rem, env(safe-area-inset-bottom)) + var(--sp-8));
+    }
     .booking__submit {
       position: sticky;
       bottom: max(1rem, env(safe-area-inset-bottom));

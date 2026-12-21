@@ -69,7 +69,7 @@ describe("תאריכים לתצוגה ולקורא מסך", () => {
     expect(days.filter((d) => d.status === "open").every((d) => d.slots.length > 0)).toBe(true);
   });
 
-  it('סטטוס יום: "מלא" כשיש שעות עבודה ואין מקום, "סגור" כשאין שעות / חסום / היום נגמר', () => {
+  it('סטטוס יום: "מלא" (תפוס), "אין תורים" (שעות שנשארו בתוך השעה שלפני / קצרות), "סגור" (בלי שעות / חסום / אחרי הסגירה)', () => {
     const weekly = [0, 1, 2, 3, 4].map((wd) => ({ weekday: wd, startMin: H(9), endMin: H(10) }));
     const blocks = [{ start: il("2026-12-23", "00:00"), end: il("2026-12-24", "00:00") }];
     // 22.12: חסימה חלקית + תור על השאר = מלא; 23.12: חסום כולו = סגור
@@ -84,10 +84,17 @@ describe("תאריכים לתצוגה ולקורא מסך", () => {
     expect(s["2026-12-22"]).toBe("full");
     expect(s["2026-12-23"]).toBe("closed");
     expect(s["2026-12-25"]).toBe("closed"); // ו׳ בלי שעות
-    expect(at(il("2026-12-21", "09:30"))["2026-12-21"]).toBe("closed"); // השעות של היום כבר עברו (כולל שעה מראש)
-    // יש זמן עבודה, אבל קצר מהתספורת (75 דק׳ בטווח של שעה) – מלא
+    // היום, 09:30: המספרה עוד פתוחה עד 10:00, אבל אין תור שמתחיל שעה מראש – "אין תורים", לא "סגור"
+    expect(at(il("2026-12-21", "09:30"))["2026-12-21"]).toBe("none");
+    // אחרי שעת הסגירה – סגור
+    expect(at(il("2026-12-21", "10:00"))["2026-12-21"]).toBe("closed");
+    expect(at(il("2026-12-21", "18:00"))["2026-12-21"]).toBe("closed");
+    // יש זמן עבודה, אבל קצר מהתספורת (75 דק׳ בטווח של שעה) ואין תורים – "אין תורים"
     const input = { weekly, blocks: [], appointments: [], durationMin: 75, now: NOW };
-    expect(buildDayOptions(availableDays(input), input)[0]!.status).toBe("full");
+    expect(buildDayOptions(availableDays(input), input)[0]!.status).toBe("none");
+    // היום, 08:30: התורים שנשארו אחרי השעה שלפני תפוסים – מלא
+    const busy = { weekly, blocks: [], appointments: [{ start: il("2026-12-21", "09:30"), end: il("2026-12-21", "10:00") }], durationMin: 30, now: il("2026-12-21", "08:30") };
+    expect(buildDayOptions(availableDays(busy), busy)[0]!.status).toBe("full");
   });
 
   it("טווח שעה לסיכום", () => {
