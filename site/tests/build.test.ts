@@ -35,6 +35,8 @@ describe("דף הבית נבנה", () => {
     expect(html).not.toContain("מחיר:");
     // בלי JavaScript / עד שהרשימה נטענת: קישור לקביעת תור
     expect(html).toMatch(/class="svc-loading"[\s\S]*?href="\/book"/);
+    // ה-fallback ניטרלי: לא "טוען…" קבוע כשאין JS או כשהטעינה נכשלה
+    expect(html).not.toContain("טוען את סוגי התספורת");
   });
 
   it("כתובת, טלפון זמני וכפתורי חיוג/וואטסאפ לא פעילים", () => {

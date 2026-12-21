@@ -18,6 +18,7 @@ import {
   login,
   logout,
   readSessionToken,
+  retryInText,
   safeNext,
   SESSION_COOKIE,
   SESSION_TTL_SEC,
@@ -156,6 +157,34 @@ describe("הגבלת קצב על ההתחברות", () => {
     await login(d1, config, PASSWORD, "203.0.113.7", new Date("2026-12-21T09:00:00Z"));
     const windows = raw.prepare("SELECT window_start FROM rate_limits ORDER BY window_start").all();
     expect(windows).toEqual([{ window_start: "2026-12-21T09:00:00Z" }]);
+  });
+});
+
+describe("ניקוי רישומי הגבלה (פרטיות: 24 שעות)", () => {
+  it("רץ גם בניסיון עם סיסמה שגויה, ולא רק אחרי התחברות מוצלחת", async () => {
+    const { d1, raw } = createTestD1();
+    await login(d1, config, "wrong", "203.0.113.9", new Date("2026-12-01T08:00:00Z"));
+    expect(raw.prepare("SELECT COUNT(*) AS n FROM rate_limits").get()).toEqual({ n: 1 });
+    const r = await login(d1, config, "still-wrong", "198.51.100.1", new Date("2026-12-02T08:00:01Z"));
+    expect(r).toEqual({ ok: false, reason: "invalid" });
+    expect(raw.prepare("SELECT window_start FROM rate_limits").all()).toEqual([{ window_start: "2026-12-02T08:00:00Z" }]);
+  });
+
+  it("רץ גם כשהניסיון נחסם בהגבלה", async () => {
+    const { d1, raw } = createTestD1();
+    raw.prepare("INSERT INTO rate_limits (bucket, window_start, count) VALUES ('old', '2026-11-01T00:00:00Z', 3)").run();
+    const now = new Date("2026-12-21T10:01:00Z");
+    for (let i = 0; i <= LOGIN_RATE_LIMIT.limit; i++) await login(d1, config, "wrong", "9.9.9.9", now);
+    expect(raw.prepare("SELECT COUNT(*) AS n FROM rate_limits WHERE bucket = 'old'").get()).toEqual({ n: 0 });
+  });
+});
+
+describe("הודעת ההמתנה בעברית", () => {
+  it("דקה / שתי דקות / N דקות", () => {
+    expect(retryInText(30)).toBe("בעוד דקה");
+    expect(retryInText(60)).toBe("בעוד דקה");
+    expect(retryInText(61)).toBe("בעוד שתי דקות");
+    expect(retryInText(534)).toBe("בעוד 9 דקות");
   });
 });
 

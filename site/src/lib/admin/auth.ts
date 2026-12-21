@@ -65,6 +65,8 @@ export async function login(
 ): Promise<LoginResult> {
   if (!config) return { ok: false, reason: "not_configured" };
 
+  // ניקוי רישומי הגבלה בני יותר מ-24 שעות – בכל ניסיון, גם כושל (פרטיות, requirements).
+  await purgeOldRateLimits(db, now);
   // קודם סופרים את הניסיון, ורק אז בודקים סיסמה. מעבר להגבלה – לא בודקים בכלל.
   const rl = await hitRateLimit(db, await ipBucket(config, ip), LOGIN_RATE_LIMIT, now);
   if (!rl.allowed) return { ok: false, reason: "rate_limited", retryAfterSec: rl.retryAfterSec };
@@ -81,7 +83,6 @@ export async function login(
       .prepare("INSERT INTO admin_sessions (token_hash, created_at, expires_at) VALUES (?1, ?2, ?3)")
       .bind(await hashSessionToken(config, token), iso(now), iso(expiresAt)),
   ]);
-  await purgeOldRateLimits(db, now);
   return { ok: true, token, expiresAt };
 }
 
@@ -168,4 +169,12 @@ export function isPublicAdminPath(pathname: string): boolean {
 
 export function retryMinutes(retryAfterSec: number): number {
   return Math.max(1, Math.ceil(retryAfterSec / 60));
+}
+
+/** "בעוד דקה" / "בעוד שתי דקות" / "בעוד N דקות". */
+export function retryInText(retryAfterSec: number): string {
+  const m = retryMinutes(retryAfterSec);
+  if (m === 1) return "בעוד דקה";
+  if (m === 2) return "בעוד שתי דקות";
+  return `בעוד ${m} דקות`;
 }

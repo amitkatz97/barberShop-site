@@ -30,11 +30,22 @@ let failed: { key: "new" | number; values: ServiceFormValues; errors: Partial<Re
   null;
 let pageError: string | null = null;
 
+let form: FormData | null = null;
 if (Astro.request.method === "POST") {
-  const form = await Astro.request.formData();
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    // Content-Type לא צפוי / גוף פגום → 400, לא 500
+    Astro.response.status = 400;
+    pageError = "הבקשה לא תקינה. רענן את הדף ונסה שוב.";
+  }
+}
+
+if (form) {
   const intent = form.get("intent");
-  const values = formValuesFrom((k) => form.get(k));
-  const idRaw = Number(form.get("id"));
+  const values = formValuesFrom((k) => form!.get(k));
+  const idField = form.get("id");
+  const idRaw = typeof idField === "string" && /^\d{1,9}$/.test(idField) ? Number(idField) : NaN;
   const key: "new" | number = intent === "update" ? idRaw : "new";
 
   if (intent !== "create" && !(intent === "update" && Number.isInteger(idRaw) && idRaw > 0)) {

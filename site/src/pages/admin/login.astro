@@ -4,7 +4,7 @@
  * עובד בלי JavaScript: POST לאותו עמוד, ובהצלחה הפניה (303) לאזור הניהול.
  */
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import { clientIp, login, retryMinutes, safeNext, sessionCookie } from "../../lib/admin/auth";
+import { clientIp, login, retryInText, safeNext, sessionCookie } from "../../lib/admin/auth";
 import { adminAuthConfig } from "../../lib/admin/runtime";
 import { getDb } from "../../lib/db";
 
@@ -40,7 +40,7 @@ if (Astro.request.method === "POST") {
   if (result.reason === "rate_limited") {
     Astro.response.status = 429;
     Astro.response.headers.set("Retry-After", String(result.retryAfterSec));
-    error = `יותר מדי ניסיונות כניסה. נסה שוב בעוד ${retryMinutes(result.retryAfterSec)} דקות.`;
+    error = `יותר מדי ניסיונות כניסה. נסה שוב ${retryInText(result.retryAfterSec)}.`;
   } else if (result.reason === "not_configured") {
     Astro.response.status = 503;
     error = "הכניסה לניהול עוד לא הוגדרה בשרת. פנה למפתח.";

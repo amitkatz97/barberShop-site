@@ -72,7 +72,7 @@ const schema = {
       <!-- נטען מהמסד אחרי שהדף מוצג (server island), כדי ששינוי באדמין יופיע מיד -->
       <ServicesLive server:defer>
         <div class="svc-loading" slot="fallback">
-          <p class="muted">טוען את סוגי התספורת…</p>
+          <p class="muted">סוגי התספורת והזמנים – בעמוד קביעת התור.</p>
           <a class="link-action" href="/book">לקביעת תור <span aria-hidden="true">←</span></a>
         </div>
       </ServicesLive>
@@ -261,9 +261,9 @@ const schema = {
     max-width: 30ch;
   }
 
-  /* מקום שמור לרשימת השירותים עד שהיא נטענת (מצמצם קפיצת תוכן) */
+  /* מקום שמור לרשימת השירותים עד שהיא נטענת (מצמצם קפיצת תוכן). בלי JS / אם נכשל – טקסט ניטרלי + קישור. */
   .svc-loading {
-    min-height: 20rem;
+    min-height: 12rem;
     border-top: 1px solid var(--line);
     padding-top: var(--sp-6);
   }
