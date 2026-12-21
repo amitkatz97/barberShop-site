@@ -115,12 +115,32 @@ describe("שלב 2 – יום ושעה", () => {
     // WCAG 2.5.3: הטקסט הגלוי ("21.12") בשם הנגיש, ואחריו התאריך המלא לקורא מסך
     expect(main).toContain('<span class="day__dm">21.12</span><span class="visually-hidden">, יום שני 21 בדצמבר</span>');
     expect(main).toContain("שעות פנויות ביום שני 21 בדצמבר</legend>");
-    expect(main).not.toContain('id="day-2026-12-25"'); // ו׳ סגור – לא מוצג
+    // ו׳ סגור – מוצג מושבת (disabled אמיתי), עם "סגור" גלוי ובשם הנגיש
+    expect(main).toMatch(/<div class="choice chip day--off"><input type="radio" name="day" id="day-2026-12-25" value="2026-12-25" disabled>/);
+    expect(main).toContain(
+      '<span class="day__dm">25.12</span><span class="visually-hidden">, יום שישי 25 בדצמבר</span><span class="day__status"><span class="visually-hidden">, </span>סגור</span>',
+    );
+    expect(main).not.toMatch(/id="day-2026-12-22"[^>]*disabled/);
     expect(main).toMatch(/name="time" id="time-0900" value="09:00" required/);
     expect(main).toContain('<span dir="ltr">12:15</span>');
     expect(main).not.toContain('value="12:30"'); // 45 דקות לא נכנסות
     expect(main).toContain("הצג שעות"); // בלי JS
     expect(main).toContain("<h1 tabindex=\"-1\" autofocus");
+  });
+
+  it('יום מלא: מושבת עם "מלא"; בקשה ישירה ליום הזה → היום הפנוי הקרוב עם הודעה', async () => {
+    seedHours();
+    raw
+      .prepare(
+        `INSERT INTO appointments (service_id, service_name, duration_min, customer_name, customer_phone, starts_at, ends_at, manage_code_hash)
+         VALUES (1, 'x', 300, 'x', '+972500000000', '2026-12-22T06:00:00Z', '2026-12-22T11:00:00Z', 'full')`,
+      )
+      .run();
+    const { main } = await get("/book?service=1&day=2026-12-22");
+    expect(main).toMatch(/id="day-2026-12-22" value="2026-12-22" disabled>/);
+    expect(main).toContain('<span class="visually-hidden">, יום שלישי 22 בדצמבר</span><span class="day__status"><span class="visually-hidden">, </span>מלא</span>');
+    expect(main).toMatch(/id="day-2026-12-23" value="2026-12-23" checked>/);
+    expect(main).toContain("אין שעות פנויות ביום שלישי 22 בדצמבר. היום הפנוי הקרוב: יום רביעי 23 בדצמבר.");
   });
 
   it("יום ספציפי מהכתובת", async () => {

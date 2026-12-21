@@ -6,11 +6,12 @@
  * בחירת שעה + "המשך" עוברת לשלב 3. כל המצב בכתובת (service, day, time).
  * עם JavaScript (שיפור הדרגתי): החלפת יום טוענת רק את רשת השעות, בלי לעבור דף ובלי להזיז את הפוקוס
  * (WCAG 3.2.2 – שינוי בחירה לא מעביר דף), ומוקראת בהודעה שקטה (aria-live).
- * ימים בלי שעה פנויה לא מוצגים (F3: "ימים חסומים לא מוצגים בכלל").
+ * ימים בלי שעה פנויה מוצגים מושבתים, עם "מלא" או "סגור" (החלטת הבעלים 2026-12-21). radio עם disabled אמיתי:
+ * לא נבחר, לא נשלח בטופס (גם בלי JS), החיצים במקלדת מדלגים עליו, וקורא מסך מקריא אותו כ"לא זמין".
  */
 import Steps from "./Steps.astro";
 import { business } from "../../config/business";
-import { bookingUrl, dayFullMessage, ERROR_MESSAGES, type TimeStep } from "../../lib/booking";
+import { bookingUrl, DAY_STATUS_TEXT, dayFullMessage, ERROR_MESSAGES, type TimeStep } from "../../lib/booking";
 
 interface Props {
   view: TimeStep;
@@ -63,14 +64,27 @@ const timesSummary = selected ? `${count === 1 ? "שעה פנויה אחת" : `$
           <legend class="fieldset__legend">יום</legend>
           <div class="days" data-days>
             {days.map((d) => (
-              <div class="choice chip">
-                <input type="radio" name="day" id={`day-${d.date}`} value={d.date} checked={d.date === selected.date} />
+              <div class:list={["choice chip", { "day--off": d.status !== "open" }]}>
+                <input
+                  type="radio"
+                  name="day"
+                  id={`day-${d.date}`}
+                  value={d.date}
+                  checked={d.date === selected.date}
+                  disabled={d.status !== "open"}
+                />
                 <label for={`day-${d.date}`}>
                   <span aria-hidden="true" class="day__wd">
                     {d.weekdayShort}
                   </span>
                   <span class="day__dm">{d.dayMonth}</span>
                   <span class="visually-hidden">, {d.label}</span>
+                  {d.status !== "open" && (
+                    <span class="day__status">
+                      <span class="visually-hidden">, </span>
+                      {DAY_STATUS_TEXT[d.status]}
+                    </span>
+                  )}
                 </label>
               </div>
             ))}
