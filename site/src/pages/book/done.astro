@@ -1,20 +1,21 @@
 ---
 /**
- * אישור תור (F4). design.md 5.2: הודעת הצלחה → כרטיס סיכום → קישור אישי והסבר → "לדף הבית".
+ * אישור תור (F4) ושמירה ביומן (F5). design.md 5.2: הודעת הצלחה → כרטיס סיכום → "שמור ביומן גוגל" +
+ * "הורד קובץ יומן" → קישור אישי והסבר → "לדף הבית".
  *
  * מגיעים לכאן רק מה-303 שאחרי שמירת התור (PRG), עם הקוד האישי בכתובת: /book/done?code=<קוד>.
  * אין בכתובת שם, טלפון או מזהה רץ. בלי הקוד הנכון (128 ביט אקראיים) אי אפשר לראות תור, וניסיונות
  * עם קוד שגוי מוגבלים ל-20 בדקה מאותה כתובת IP. במסד נשמר רק גיבוב של הקוד.
  * לא מוצגים שם וטלפון – רק מה שהדרישה מבקשת: תספורת, יום, שעה, כתובת וקישור אישי.
- * שמירה ביומן (F5) תתווסף כאן.
+ * יומן גוגל נפתח בחלון חדש עם rel="noopener noreferrer" – גוגל לא מקבל את הכתובת של הדף (עם הקוד) כ-Referer.
  */
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { fullAddress } from "../../config/business";
-import { getDb } from "../../lib/db";
 import { spokenDate } from "../../lib/booking";
-import { bookingEnv } from "../../lib/booking-runtime";
-import { clientIp, retryInText } from "../../lib/admin/auth";
-import { findByManageCode, ipBucket, manageUrl, type ManagedAppointment } from "../../lib/manage-code";
+import { retryInText } from "../../lib/admin/auth";
+import { manageUrl, type ManagedAppointment } from "../../lib/manage-code";
+import { lookupActiveAppointment } from "../../lib/confirmation";
+import { googleCalendarUrl } from "../../lib/calendar";
 import { formatLocalTime, localDateOf, WEEKDAY_NAMES, weekdayOf } from "../../lib/time";
 
 export const prerender = false;
@@ -31,16 +32,9 @@ let retryAfterSec = 0;
 let failed = false;
 
 try {
-  const lookup = await findByManageCode(
-    getDb(),
-    code,
-    await ipBucket("manage-code", clientIp(Astro.request), bookingEnv().ipSecret),
-    now,
-  );
+  const lookup = await lookupActiveAppointment(Astro.request, code, now);
   if (lookup.kind === "rate_limited") retryAfterSec = lookup.retryAfterSec;
-  // רק תור פעיל שעוד לא נגמר; אחרת "לא נמצא", בלי לפרט למה
-  else if (lookup.kind === "found" && lookup.appointment.status === "booked" && Date.parse(lookup.appointment.ends_at) > now.getTime())
-    appt = lookup.appointment;
+  else if (lookup.kind === "found") appt = lookup.appointment;
 } catch (err) {
   console.error("book/done: lookup failed", (err as Error)?.message ?? "unknown error");
   failed = true;
@@ -56,6 +50,11 @@ const start = appt ? new Date(appt.starts_at) : null;
 const date = start ? localDateOf(start) : null;
 const heading = date ? (date === localDateOf(now) ? "נתראה היום!" : `נתראה ביום ${WEEKDAY_NAMES[weekdayOf(date)]}!`) : "התור לא נמצא";
 const link = appt && code ? manageUrl(Astro.url.origin, code) : null;
+const googleUrl =
+  appt && start && link
+    ? googleCalendarUrl({ serviceName: appt.service_name, start, end: new Date(appt.ends_at), link })
+    : null;
+const icsUrl = code ? `/book/calendar.ics?code=${encodeURIComponent(code)}` : null;
 ---
 
 <BaseLayout title={appt ? "התור נקבע" : "התור לא נמצא"} noindex dock={false}>
@@ -98,6 +97,16 @@ const link = appt && code ? manageUrl(Astro.url.origin, code) : null;
                 <dd>{fullAddress}</dd>
               </div>
             </dl>
+
+            {/* F5: שמירה ביומן, בלי התחברות */}
+            <div class="actions booking-done__calendar">
+              <a class="btn" href={googleUrl} target="_blank" rel="noopener noreferrer">
+                שמור ביומן גוגל<span class="visually-hidden"> (נפתח בחלון חדש)</span>
+              </a>
+              <a class="btn btn--ghost" href={icsUrl} download>
+                הורד קובץ יומן <bdi dir="ltr">(iPhone / Outlook)</bdi>
+              </a>
+            </div>
 
             <section class="msg booking-done__link" aria-labelledby="manage-title">
               <span class="msg__icon" aria-hidden="true">i</span>
@@ -178,6 +187,14 @@ const link = appt && code ? manageUrl(Astro.url.origin, code) : null;
   .booking-done .booking__recap dd {
     margin: 0;
     font-weight: 600;
+  }
+  .booking-done__calendar {
+    margin-bottom: var(--sp-6);
+  }
+  @media (max-width: 47.99rem) {
+    .booking-done__calendar .btn {
+      width: 100%;
+    }
   }
   .booking-done__link h2 {
     font-family: var(--font-body);

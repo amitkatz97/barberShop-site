@@ -232,6 +232,22 @@ describe("GET /book/done – מסך האישור", () => {
     expect(main).not.toContain("1234567");
   });
 
+  it("F5: כפתורי יומן – גוגל בחלון חדש בלי Referer, וקובץ ics עם אותו קוד", async () => {
+    const { res: p } = await post(valid);
+    const loc = p.headers.get("location")!;
+    const code = loc.split("=")[1]!;
+    const { main } = await done(loc);
+    const g = /<a class="btn" href="([^"]+)" target="_blank" rel="noopener noreferrer">\s*שמור ביומן גוגל<span class="visually-hidden"> \(נפתח בחלון חדש\)<\/span>/.exec(main);
+    expect(g).toBeTruthy();
+    const gUrl = new URL(g![1]!.replace(/&amp;/g, "&"));
+    expect(gUrl.hostname).toBe("calendar.google.com");
+    expect(gUrl.searchParams.get("dates")).toBe("20261222T081500Z/20261222T090000Z");
+    expect(gUrl.searchParams.get("text")).toBe("תספורת מלאה – קובי טולדנו עיצוב שיער");
+    expect(gUrl.searchParams.get("details")).toContain(`${ORIGIN}/my/${code}`);
+    expect(gUrl.toString()).not.toMatch(/ישראל|0501234567|972501234567/);
+    expect(main).toMatch(new RegExp(`<a class="btn btn--ghost" href="/book/calendar.ics\\?code=${code}" download>\\s*הורד קובץ יומן <bdi dir="ltr">\\(iPhone / Outlook\\)</bdi>`));
+  });
+
   it("קוד שגוי / חסר / תור מבוטל: 404 'התור לא נמצא', בלי מידע", async () => {
     const { res: p } = await post(valid);
     const loc = p.headers.get("location")!;
