@@ -147,7 +147,8 @@ export interface NewAppointment {
   now: Date;
 }
 
-export type InsertResult = { ok: true; id: number } | { ok: false; reason: "conflict" };
+/** conflict = השעה תפוסה; code_taken = כבר יש תור עם אותו קוד אישי (אותו מפתח טופס, ראו submitBooking) */
+export type InsertResult = { ok: true; id: number } | { ok: false; reason: "conflict" | "code_taken" };
 
 /**
  * שומר תור רק אם אין תור פעיל (booked) או חסימה שחופפים לו – בפקודת SQL אחת.
@@ -208,9 +209,10 @@ export async function insertAppointment(db: D1Database, a: NewAppointment): Prom
     return id ? { ok: true, id } : { ok: false, reason: "conflict" };
   } catch (err) {
     // האינדקס הייחודי מ-0004 (גיבוי): תור פעיל אחר באותה שעת התחלה
-    if (/UNIQUE constraint failed: appointments\.starts_at/.test(String((err as Error)?.message ?? err))) {
-      return { ok: false, reason: "conflict" };
-    }
+    const msg = String((err as Error)?.message ?? err);
+    if (/UNIQUE constraint failed: appointments\.starts_at/.test(msg)) return { ok: false, reason: "conflict" };
+    // manage_code_hash UNIQUE (0001): שתי שליחות כמעט במקביל עם אותו מפתח טופס ושעות שונות
+    if (/UNIQUE constraint failed: appointments\.manage_code_hash/.test(msg)) return { ok: false, reason: "code_taken" };
     throw err;
   }
 }
@@ -402,18 +404,32 @@ export async function submitBooking(ctx: SubmitContext, form: DetailsForm): Prom
   if (!nameR.ok || !phoneR.ok) return { kind: "form", status: 422, state: base({ errors }) };
 
   // 5. שמירה אטומית. הקוד נגזר ממפתח הטופס; בלי מפתח (או מפתח שכבר שימש לתור אחר) – קוד אקראי.
-  const code = form.formKey && !keyTaken ? await codeFromFormKey(form.formKey) : generateManageCode();
+  let code = form.formKey && !keyTaken ? await codeFromFormKey(form.formKey) : generateManageCode();
   const start = new Date(resolved.slot.start);
-  const result = await insertAppointment(db, {
-    service,
-    name: nameR.name,
-    phone: phoneR.e164,
-    start,
-    end: new Date(resolved.slot.end),
-    manageCodeHash: await hashManageCode(code),
-    deviceHash: ctx.deviceToken ? await hashDeviceToken(ctx.deviceToken) : null,
-    now,
-  });
+  const deviceHash = ctx.deviceToken ? await hashDeviceToken(ctx.deviceToken) : null;
+  const insert = async (c: string) =>
+    insertAppointment(db, {
+      service,
+      name: nameR.name,
+      phone: phoneR.e164,
+      start,
+      end: new Date(resolved.slot.end),
+      manageCodeHash: await hashManageCode(c),
+      deviceHash,
+      now,
+    });
+  let result = await insert(code);
+  if (!result.ok && result.reason === "code_taken") {
+    // מרוץ: שליחה אחרת עם אותו מפתח טופס נשמרה בין findDuplicate לשמירה שלנו.
+    // אם היא בדיוק אותו תור – אותו אישור; אחרת – קוד אקראי חדש, ניסיון אחד נוסף.
+    if (canDedupe) {
+      const dup = await findDuplicate(db, form.formKey!, service.id, phoneR.e164, form.day!, form.time!);
+      if (dup.match) return { kind: "booked", appointmentId: dup.id, code: dup.code, start: dup.start, phone: phoneR.e164, duplicate: true };
+    }
+    code = generateManageCode();
+    result = await insert(code);
+    if (!result.ok && result.reason === "code_taken") throw new Error("manage code collision after retry");
+  }
   if (result.ok) return { kind: "booked", appointmentId: result.id, code, start, phone: phoneR.e164 };
 
   // שתי שליחות מקבילות של אותו טופס: השנייה "הפסידה" לראשונה – שהיא אותו תור

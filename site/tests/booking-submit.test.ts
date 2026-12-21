@@ -320,6 +320,54 @@ describe("submitBooking – כל הזרימה", () => {
     expect(count()).toBe(2);
   });
 
+  it("insertAppointment: קוד אישי שכבר קיים → code_taken (לא 503)", async () => {
+    expect((await insertAppointment(d1, appt("10:00", "10:45", { manageCodeHash: "same" }))).ok).toBe(true);
+    expect(await insertAppointment(d1, appt("11:00", "11:30", { manageCodeHash: "same" }))).toEqual({ ok: false, reason: "code_taken" });
+    expect(count()).toBe(1);
+  });
+
+  /** D1 שמכניס תור "מקביל" עם אותו מפתח טופס רגע לפני ה-batch הראשון (אחרי findDuplicate). */
+  function racingDb(fk: string, time: string, phone = "+972501234567") {
+    let fired = false;
+    return new Proxy(d1, {
+      get(target, prop) {
+        if (prop === "batch") {
+          return async (stmts: unknown[]) => {
+            if (!fired && (stmts as { sql: string }[]).some((x) => /INSERT INTO appointments/.test(x.sql))) {
+              fired = true;
+              const [h, m] = time.split(":").map(Number) as [number, number];
+              const st = zonedToUtc("2026-12-22", h * 60 + m);
+              raw
+                .prepare(
+                  `INSERT INTO appointments (service_id, service_name, duration_min, customer_name, customer_phone, starts_at, ends_at, manage_code_hash)
+                   VALUES (1, 'תספורת מלאה', 45, 'x', ?, ?, ?, ?)`,
+                )
+                .run(phone, st.toISOString().replace(/\.\d{3}Z$/, "Z"), new Date(st.getTime() + 45 * 60000).toISOString().replace(/\.\d{3}Z$/, "Z"), await hashManageCode(await codeFromFormKey(fk)));
+            }
+            return target.batch(stmts as never);
+          };
+        }
+        const v = Reflect.get(target, prop);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    }) as D1Database;
+  }
+
+  it("מרוץ: אותו fk בשעות שונות כמעט במקביל → התור השני נשמר עם קוד אקראי (לא 503)", async () => {
+    seedHours();
+    const fk = generateFormKey();
+    const db = racingDb(fk, "12:00"); // ה"מקבילה" נשמרה ל-12:00, אנחנו מבקשים 10:15
+    const spy = vi.spyOn(db, "batch");
+    const r = await submitBooking({ db, now: NOW, rateBucket: "race", deviceToken: null }, form({ formKey: fk }));
+    expect(r.kind).toBe("booked");
+    if (r.kind !== "booked") return;
+    expect(r.duplicate).toBeUndefined();
+    expect(r.code).not.toBe(await codeFromFormKey(fk));
+    expect(isWellFormedManageCode(r.code)).toBe(true);
+    expect(count()).toBe(2);
+    expect(spy).toHaveBeenCalledTimes(3); // טעינת הנתונים + ניסיון ראשון (code_taken) + ניסיון חוזר
+  });
+
   it("תור שבוטל: שליחה חוזרת לא מחזירה אותו", async () => {
     seedHours();
     const fk = generateFormKey();
