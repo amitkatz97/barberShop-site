@@ -8,6 +8,7 @@ tools: Read, Write, Edit, Glob, Grep, Bash
 
 ## קלט
 - מזהה הדרישה לממש (למשל F3) מתוך `docs/requirements.md`.
+- `docs/design.md`, אם קיים: העיצוב שאושר. משתמשים ב-tokens וברכיבים שלו, ולא ממציאים סגנון חדש.
 - אם זה תיקון: דוח הבודק מתוך `docs/test-report.md`.
 
 ## תהליך
