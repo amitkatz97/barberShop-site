@@ -1,0 +1,46 @@
+---
+/**
+ * שלב 3 – כרגע מקום שמור: סיכום הבחירה (אחרי בדיקה חוזרת בשרת), עם "שנה".
+ * טופס הפרטים (שם וטלפון), השמירה ומניעת תור כפול – ב-F4.
+ */
+import Steps from "./Steps.astro";
+import { bookingUrl, slotRange, type SummaryStep } from "../../lib/booking";
+
+interface Props {
+  view: SummaryStep;
+}
+const { view } = Astro.props;
+const { service, day, slot } = view;
+const backUrl = bookingUrl({ step: 2, service: service.id, day: day.date, time: slot.label });
+---
+
+<Steps current={3} />
+<a class="link-action booking__back" href={backUrl}><span aria-hidden="true">→</span> חזרה לבחירת שעה</a>
+<h1 tabindex="-1" autofocus aria-describedby="steps-label">כמעט סיימנו</h1>
+
+<dl class="booking__recap">
+  <div>
+    <dt>תספורת</dt>
+    <dd>
+      <span>{service.name} · {service.durationMin} דקות</span>
+      <a class="link-action" href={bookingUrl({ step: 1, service: service.id, day: day.date })}>
+        שנה<span class="visually-hidden"> תספורת</span>
+      </a>
+    </dd>
+  </div>
+  <div>
+    <dt>יום ושעה</dt>
+    <dd>
+      <span>{day.label}, <bdi dir="ltr">{slotRange(slot)}</bdi></span>
+      <a class="link-action" href={backUrl}>שנה<span class="visually-hidden"> יום או שעה</span></a>
+    </dd>
+  </div>
+</dl>
+
+<div class="msg" role="note">
+  <span class="msg__icon" aria-hidden="true">i</span>
+  <div class="msg__body">
+    <p class="msg__title">השעה עוד לא שמורה.</p>
+    <p>השלב האחרון, שם וטלפון לאישור התור, יתווסף בקרוב (F4).</p>
+  </div>
+</div>

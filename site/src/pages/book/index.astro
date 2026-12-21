@@ -1,18 +1,165 @@
 ---
+/**
+ * הזמנת תור – שלבים 1–2 (F2 בחירת תספורת, F3 בחירת יום ושעה) ושלב 3 זמני (סיכום; הפרטים ב-F4).
+ * design.md 5.2: דף טופס, עמודה אחת, בלי צילום.
+ *
+ * רץ בשרת בכל בקשה: השעות הפנויות חיות (Cache-Control: no-store), ו"עכשיו" הוא השעון של השרת.
+ * כל המצב בכתובת (GET), בלי מידע אישי. שעה שנבחרה נבדקת שוב בשרת (checkBookable); אם היא כבר
+ * לא אפשרית – חוזרים לבחירת השעה עם הודעה ברורה.
+ */
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import PlaceholderPage from "../../components/PlaceholderPage.astro";
+import StepService from "../../components/booking/StepService.astro";
+import StepTime from "../../components/booking/StepTime.astro";
+import StepSummary from "../../components/booking/StepSummary.astro";
+import { getDb } from "../../lib/db";
+import { buildBookingView, loadBookingData, parseBookingQuery, type BookingView } from "../../lib/booking";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+
+const now = new Date();
+const query = parseBookingQuery(Astro.url.searchParams);
+// שלב 1 צריך רק את סוגי התספורת; בשאר השלבים – הכל, בסיבוב אחד למסד
+const needsAvailability = query.serviceId !== null && query.step !== 1;
+
+let view: BookingView | null = null;
+let servicesCount = 0;
+try {
+  const data = await loadBookingData(getDb(), now, needsAvailability);
+  servicesCount = data.services.length;
+  view = buildBookingView(data, query, now);
+} catch (err) {
+  console.error("book: failed to load booking data", err);
+  Astro.response.status = 503;
+}
+
+if (view?.step === "redirect") {
+  return new Response(null, { status: 303, headers: { Location: view.location, "Cache-Control": "private, no-store" } });
+}
+
+const titles = { 1: "בחירת תספורת", 2: "בחירת יום ושעה", 3: "סיכום" } as const;
+const title = view ? `${titles[view.step]} · קבע תור` : "קבע תור";
 ---
 
-<BaseLayout title="קבע תור" description="קביעת תור אונליין: בוחרים תספורת, יום ושעה." dock={false}>
-  <PlaceholderPage heading="קבע תור" feature="F2–F4" layout="form">
-    <div class="steps" slot="before">
-      <p class="steps__label">שלב 1 מתוך 3 · תספורת</p>
-      <ol class="steps__bar" aria-hidden="true">
-        <li aria-current="step"></li>
-        <li></li>
-        <li></li>
-      </ol>
+<BaseLayout
+  title={title}
+  description="קביעת תור אונליין: בוחרים תספורת, יום ושעה."
+  noindex={Astro.url.search !== ""}
+  dock={false}
+>
+  <div class="page page--form booking">
+    <div class="page__inner">
+      {/* מקום לפס "יש לך תור" (F10) – מעל השלב הראשון, לא חוסם */}
+      {view?.step === 1 && <StepService view={view} />}
+      {view?.step === 2 && <StepTime view={view} now={now} hasOtherServices={servicesCount > 1} />}
+      {view?.step === 3 && <StepSummary view={view} />}
+      {
+        !view && (
+          <>
+            <h1 tabindex="-1" autofocus>
+              קבע תור
+            </h1>
+            <div class="msg msg--error" role="alert">
+              <span class="msg__icon" aria-hidden="true">!</span>
+              <div class="msg__body">
+                <p class="msg__title">{needsAvailability ? "משהו השתבש בטעינת השעות." : "משהו השתבש בטעינת סוגי התספורת."}</p>
+                <p>
+                  אפשר לנסות שוב: <a href={Astro.url.pathname + Astro.url.search}>לרענן את הדף</a>.
+                </p>
+              </div>
+            </div>
+          </>
+        )
+      }
     </div>
-    <p>כאן בוחרים תספורת, יום ושעה, ומשאירים שם וטלפון.</p>
-  </PlaceholderPage>
+  </div>
 </BaseLayout>
+
+<style is:global>
+  /* הכותרת מקבלת פוקוס בטעינה (כדי שקורא מסך יתחיל מהשלב), אבל היא לא רכיב לחיצה – בלי טבעת */
+  .booking h1:focus,
+  .booking .msg:focus {
+    outline: none;
+  }
+  .booking__back {
+    font-size: var(--fs-small);
+    margin-bottom: var(--sp-2);
+  }
+  .booking__form {
+    margin-bottom: var(--sp-6);
+  }
+  .booking__summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--sp-4);
+    padding: var(--sp-2) var(--sp-5);
+    margin: 0 0 var(--sp-6);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-field);
+  }
+  /* "שנה" – יעד לחיצה של 48px לפחות גם ברוחב */
+  .booking__summary .link-action,
+  .booking__recap .link-action {
+    min-width: var(--tap);
+    justify-content: center;
+  }
+  .booking .choice__meta {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    display: flex;
+    gap: var(--sp-5);
+  }
+  .booking .choice__meta .choice__num {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .booking .choice > input:checked + label .choice__num small {
+    color: var(--ember-ink);
+  }
+  .booking .days .chip > label {
+    min-width: 4.25rem;
+  }
+  .day__wd {
+    font-size: var(--fs-small);
+    font-weight: 500;
+  }
+  .day__dm {
+    font-weight: 700;
+  }
+  .booking__times {
+    scroll-margin-top: calc(var(--header-h) + var(--sp-4));
+  }
+  .booking__times[aria-busy="true"] .chips {
+    opacity: .55;
+  }
+  .booking__recap {
+    display: grid;
+    gap: var(--sp-3);
+    margin: 0 0 var(--sp-6);
+  }
+  .booking__recap > div {
+    padding: var(--sp-4) var(--sp-5);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-field);
+  }
+  .booking__recap dt {
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: .18em;
+    color: var(--muted);
+  }
+  .booking__recap dd {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--sp-4);
+    font-weight: 600;
+  }
+</style>

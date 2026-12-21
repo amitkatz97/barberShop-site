@@ -98,9 +98,22 @@ describe("staging לא נסרק", () => {
   });
 
   it("כל עמודי ה-placeholder נבנו", () => {
-    for (const p of ["book", "book/done", "my", "accessibility", "privacy"]) {
+    for (const p of ["book/done", "my", "accessibility", "privacy"]) {
       expect(existsSync(join(clientDir, p, "index.html")), p).toBe(true);
     }
+  });
+});
+
+describe("עמוד ההזמנה רץ בשרת (F2/F3: שעות פנויות חיות)", () => {
+  it("אין /book סטטי – כל בקשה מחושבת מחדש", () => {
+    expect(existsSync(join(clientDir, "book", "index.html"))).toBe(false);
+    const bundle = join(clientDir, "..", "bundle");
+    const code = readdirSync(join(bundle, "chunks"))
+      .filter((f) => f.endsWith(".mjs"))
+      .map((f) => readFileSync(join(bundle, "chunks", f), "utf-8"))
+      .join("\n");
+    expect(code).toContain("מתי נוח לך?");
+    expect(code).toContain("private, no-store");
   });
 });
 
@@ -112,7 +125,8 @@ describe("אזור הניהול לא נבנה כקבצים סטטיים", () => 
 
 describe("מערכת העיצוב (docs/design.md)", () => {
   const html = readFileSync(findIndexHtml(), "utf-8");
-  const book = readFileSync(join(clientDir, "book", "index.html"), "utf-8");
+  // דף טופס (design.md 5.2). /book עצמו רץ בשרת ונבדק ב-booking-render.test.ts
+  const book = readFileSync(join(clientDir, "book", "done", "index.html"), "utf-8");
   const astroDir = join(clientDir, "_astro");
   const css = readdirSync(astroDir)
     .filter((f) => f.endsWith(".css"))
@@ -127,6 +141,11 @@ describe("מערכת העיצוב (docs/design.md)", () => {
       expect(existsSync(join(clientDir, "fonts", `${f}.woff2`)), f).toBe(true);
     }
     expect(html + css).not.toContain("fonts.googleapis.com");
+  });
+
+  it("[hidden] גובר על display של רכיבים (למשל .btn), וה-✓ לא נכנס לשם הנגיש", () => {
+    expect(css).toMatch(/\[hidden\]\{display:none!important\}/);
+    expect(css).toMatch(/content:"✓"\s*\/\s*""/);
   });
 
   it("בלי הזהב הישן, ועם צבע המותג ember", () => {
@@ -153,7 +172,7 @@ describe("מערכת העיצוב (docs/design.md)", () => {
     expect(html).toContain("IntersectionObserver");
     expect(html).toContain("data-header-overlay");
     expect(header(book)).toMatch(/class="[^"]*site-header--solid/);
-    for (const p of ["book", "book/done", "my", "accessibility", "privacy"]) {
+    for (const p of ["book/done", "my", "accessibility", "privacy"]) {
       expect(readFileSync(join(clientDir, p, "index.html"), "utf-8"), p).not.toContain("IntersectionObserver");
     }
   });
