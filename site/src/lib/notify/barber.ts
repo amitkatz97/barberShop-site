@@ -12,7 +12,8 @@ import { formatLocalMobile } from "../phone";
 import { smsDate } from "../booking-submit";
 import { formatLocalTime } from "../time";
 import type { OutboxSink } from "./outbox";
-import type { EmailProvider, PushProvider, PushSubscriptionRecord } from "./types";
+import type { EmailProvider, PushProvider, PushSubscriptionRecord, SendResult } from "./types";
+import { PUSH_TIMEOUT_MS } from "../push/webpush";
 
 export interface BookingDetails {
   appointmentId: number;
@@ -136,6 +137,10 @@ export interface BarberNotifyDeps {
   sink: OutboxSink;
   /** השהיה לפני הניסיון החוזר (בבדיקות: 0) */
   retryDelayMs?: number;
+  /** תקציב הזמן ל-push (ברירת מחדל PUSH_BUDGET_MS; בבדיקות – קצר) */
+  pushBudgetMs?: number;
+  /** זמן מקסימלי למייל הגיבוי (ברירת מחדל EMAIL_TIMEOUT_MS) */
+  emailTimeoutMs?: number;
   now?: Date;
 }
 
@@ -159,6 +164,28 @@ function iso(d: Date): string {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/*
+ * תקציב זמן (F6, QA): הכול רץ ב-waitUntil, ש-Cloudflare חותך אחרי כ-30 שניות.
+ * המקרה הגרוע: ניסיון ראשון 8s (PUSH_TIMEOUT_MS) + השהיה 1s + ניסיון חוזר עד שנגמר תקציב ה-push (14s מההתחלה),
+ * ואז מייל גיבוי עד 8s → לכל היותר ~22s, עם מרווח. המכשירים נשלחים במקביל, כך שמספרם לא מאריך את הזמן.
+ */
+export const PUSH_BUDGET_MS = 14_000;
+export const RETRY_DELAY_MS = 1000;
+/** ניסיון חוזר רק אם נשאר לפחות כך הרבה זמן בתקציב */
+export const MIN_RETRY_MS = 2000;
+export const EMAIL_TIMEOUT_MS = 8000;
+export const WORST_CASE_MS = PUSH_BUDGET_MS + EMAIL_TIMEOUT_MS;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    p,
+    new Promise<T>((_, reject) => {
+      t = setTimeout(() => reject(new Error("timeout")), ms);
+    }),
+  ]).finally(() => clearTimeout(t));
+}
+
 export async function notifyBarber(deps: BarberNotifyDeps, msg: BarberMessage): Promise<BarberNotifyResult> {
   const now = deps.now ?? new Date();
   const result: BarberNotifyResult = { pushSent: 0, pushFailed: 0, removed: 0, email: "not_needed" };
@@ -167,13 +194,23 @@ export async function notifyBarber(deps: BarberNotifyDeps, msg: BarberMessage): 
   if (deps.push) {
     const subs = await listSubscriptions(deps.db);
     const message = { title: msg.title, body: msg.body, url: msg.url, tag: pushTag(msg) };
+    const budget = deps.pushBudgetMs ?? PUSH_BUDGET_MS;
+    const started = Date.now();
+    const remaining = () => budget - (Date.now() - started);
+    // גם אם ספק לא מכבד את ה-timeout – לא מחכים לו מעבר לזמן שנשאר
+    const send = (s: StoredSubscription): Promise<SendResult> => {
+      const ms = Math.max(1, Math.min(PUSH_TIMEOUT_MS, remaining()));
+      return withTimeout(deps.push!.send(s, message, { timeoutMs: ms }), ms + 250).catch(
+        (): SendResult => ({ ok: false, error: "timeout" }),
+      );
+    };
     await Promise.all(
       subs.map(async (s) => {
-        const send = () => deps.push!.send(s, message);
-        let r = await send();
-        if (!r.ok && !r.gone) {
-          await sleep(deps.retryDelayMs ?? 1500);
-          r = await send();
+        let r = await send(s);
+        const delay = deps.retryDelayMs ?? RETRY_DELAY_MS;
+        if (!r.ok && !r.gone && remaining() - delay >= MIN_RETRY_MS) {
+          await sleep(delay);
+          r = await send(s);
         }
         if (r.gone) {
           result.removed++;
@@ -212,7 +249,10 @@ export async function notifyBarber(deps: BarberNotifyDeps, msg: BarberMessage): 
     return result;
   }
   try {
-    const r = await deps.email.send({ to: deps.emailTo, subject: msg.emailSubject, text: msg.emailText });
+    const r = await withTimeout(
+      deps.email.send({ to: deps.emailTo, subject: msg.emailSubject, text: msg.emailText }),
+      deps.emailTimeoutMs ?? EMAIL_TIMEOUT_MS,
+    );
     result.email = r.ok ? "sent" : "failed";
   } catch {
     result.email = "failed";

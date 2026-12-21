@@ -10,13 +10,17 @@ import {
   newBookingMessage,
   notifyBarber,
   testMessage,
+  EMAIL_TIMEOUT_MS,
+  PUSH_BUDGET_MS,
+  RETRY_DELAY_MS,
+  WORST_CASE_MS,
   type BarberNotifyDeps,
   type BookingDetails,
 } from "../src/lib/notify/barber";
-import { MemoryOutboxSink, MockEmailProvider } from "../src/lib/notify";
+import { MemoryOutboxSink, MockEmailProvider, MockPushProvider } from "../src/lib/notify";
 import type { PushProvider, SendResult } from "../src/lib/notify/types";
-import { barberDeps, sendBarberNotification } from "../src/lib/booking-notify";
-import { b64urlEncode } from "../src/lib/push/webpush";
+import { barberDeps, sendBarberNotification, sendBookingConfirmation } from "../src/lib/booking-notify";
+import { b64urlEncode, PUSH_TIMEOUT_MS } from "../src/lib/push/webpush";
 
 const D: BookingDetails = {
   appointmentId: 7,
@@ -227,5 +231,126 @@ describe("Web Push אמיתי מול fetch מדומה (barberDeps)", () => {
     expect(barberDeps({ DB: d1, NOTIFY_EMAIL: "not-an-email" }).emailTo).toBeNull();
     const broken = { DB: { prepare: () => { throw new Error("db down"); } } as unknown as D1Database, VAPID_PUBLIC_KEY: "x" };
     expect(await sendBarberNotification(broken, newBookingMessage(D))).toBeNull();
+  });
+});
+
+describe("תקציב זמן (waitUntil ~30s)", () => {
+  it("המקרה הגרוע (push + ניסיון חוזר + מייל) נכנס בתקציב עם מרווח", () => {
+    expect(PUSH_TIMEOUT_MS + RETRY_DELAY_MS).toBeLessThan(PUSH_BUDGET_MS);
+    expect(WORST_CASE_MS).toBe(PUSH_BUDGET_MS + EMAIL_TIMEOUT_MS);
+    expect(WORST_CASE_MS).toBeLessThanOrEqual(22_000);
+  });
+
+  it("כל המכשירים נתקעים (גם בלי לכבד timeout) → מחכים רק עד סוף התקציב, ואז מייל", async () => {
+    addSub(1);
+    addSub(2);
+    addSub(3);
+    const seen: (number | undefined)[] = [];
+    const push: PushProvider = {
+      name: "hang",
+      send: (_s, _m, o) => {
+        seen.push(o?.timeoutMs);
+        return new Promise<SendResult>(() => {});
+      },
+    };
+    const { d, sink } = deps(push);
+    const t0 = Date.now();
+    const r = await notifyBarber({ ...d, pushBudgetMs: 300, retryDelayMs: 0 }, newBookingMessage(D));
+    const took = Date.now() - t0;
+    expect(r).toEqual({ pushSent: 0, pushFailed: 3, removed: 0, email: "sent" });
+    // במקביל: שלושה מכשירים לא מאריכים את הזמן; בלי ניסיון חוזר כשלא נשאר תקציב
+    expect(took).toBeLessThan(1500);
+    expect(seen).toHaveLength(3);
+    expect(seen.every((t) => t !== undefined && t <= 300)).toBe(true);
+    expect(sink.entries.filter((e) => e.channel === "push").map((e) => e.error)).toEqual(["HTTP network error", "HTTP network error", "HTTP network error"]);
+  });
+
+  it("ניסיון חוזר מקבל רק את הזמן שנשאר בתקציב", async () => {
+    addSub(1);
+    const seen: number[] = [];
+    const push: PushProvider = {
+      name: "slow",
+      send: async (_s, _m, o) => {
+        seen.push(o!.timeoutMs!);
+        return { ok: false, status: 500 };
+      },
+    };
+    const { d } = deps(push);
+    await notifyBarber({ ...d, pushBudgetMs: 10_000, retryDelayMs: 0 }, newBookingMessage(D));
+    expect(seen).toHaveLength(2);
+    expect(seen[0]).toBe(PUSH_TIMEOUT_MS);
+    expect(seen[1]).toBeLessThanOrEqual(10_000);
+  });
+
+  it("ספק מייל שנתקע → failed אחרי ה-timeout, לא תקוע", async () => {
+    const { d } = deps(null);
+    const email = { name: "hang", send: () => new Promise<SendResult>(() => {}) };
+    const t0 = Date.now();
+    const r = await notifyBarber({ ...d, email, emailTimeoutMs: 100 }, newBookingMessage(D));
+    expect(r.email).toBe("failed");
+    expect(Date.now() - t0).toBeLessThan(1500);
+  });
+
+  it("WebPushProvider אמיתי עם fetch שנתקע → abort, ואז מייל", async () => {
+    const pair = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
+    const p256dh = b64urlEncode(new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer));
+    raw.prepare("INSERT INTO push_subscriptions (endpoint, p256dh, auth) VALUES (?, ?, ?)").run(E(1), p256dh, b64urlEncode(crypto.getRandomValues(new Uint8Array(16))));
+    const v = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"])) as CryptoKeyPair;
+    const env = {
+      DB: d1,
+      NOTIFY_MODE: "mock",
+      NOTIFY_EMAIL: "barber@example.com",
+      VAPID_PUBLIC_KEY: b64urlEncode(new Uint8Array((await crypto.subtle.exportKey("raw", v.publicKey)) as ArrayBuffer)),
+      VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey("jwk", v.privateKey)).d!,
+      VAPID_SUBJECT: "mailto:ops@example.com",
+    };
+    let aborted = 0;
+    const hang = (_u: string, init: RequestInit) =>
+      new Promise<Response>((_, reject) =>
+        init.signal!.addEventListener("abort", () => {
+          aborted++;
+          reject(init.signal!.reason);
+        }),
+      );
+    const d = barberDeps(env, { fetchImpl: hang as never });
+    const r = await notifyBarber({ ...d, pushBudgetMs: 400, retryDelayMs: 0 }, newBookingMessage(D));
+    expect(aborted).toBeGreaterThanOrEqual(1);
+    expect(r).toMatchObject({ pushSent: 0, pushFailed: 1, email: "sent" });
+  });
+});
+
+describe("בלי פרטים אישיים בלוג (QA F6)", () => {
+  it("מייל גיבוי, SMS אישור ופוש מדומים: אין שם, טלפון, כתובת מלאה או תוכן בלוג", async () => {
+    vi.restoreAllMocks();
+    const lines: string[] = [];
+    const cap = (...a: unknown[]) => {
+      lines.push(a.map(String).join(" "));
+    };
+    vi.spyOn(console, "log").mockImplementation(cap);
+    vi.spyOn(console, "warn").mockImplementation(cap);
+    vi.spyOn(console, "error").mockImplementation(cap);
+    vi.spyOn(console, "info").mockImplementation(cap);
+
+    // מייל גיבוי דרך הנתיב האמיתי (barberDeps + MockEmailProvider עם לוג)
+    const env = { DB: d1, NOTIFY_MODE: "mock", NOTIFY_EMAIL: "kobi.barber@example.com" };
+    const r = await sendBarberNotification(env, newBookingMessage(D));
+    expect(r?.email).toBe("sent");
+    // כל ההודעות לספר (גם בלי NOTIFY_EMAIL → אזהרה)
+    await sendBarberNotification({ DB: d1, NOTIFY_MODE: "mock" }, changedMessage(D, new Date("2026-12-20T08:00:00Z")));
+    // SMS אישור ללקוח
+    await sendBookingConfirmation(env, { appointmentId: 7, phone: D.phone, start: D.start, link: "https://x.example/my/SECRETCODE123" });
+    // ספק push מדומה (endpoint = סוד)
+    const sink = new MemoryOutboxSink();
+    await new MockPushProvider({ sink }).send(
+      { endpoint: "https://fcm.googleapis.com/fcm/send/SECRET-ENDPOINT", p256dh: "p", auth: "a" },
+      { title: "תור חדש", body: newBookingMessage(D).body },
+    );
+
+    const out = lines.join("\n");
+    expect(lines.length).toBeGreaterThan(0);
+    for (const pii of ["דנה", "כהן", "7654321", "972527654321", "052-7654321", "kobi.barber", "SECRETCODE123", "SECRET-ENDPOINT", "רק שיער", "תור חדש"])
+      expect(out, pii).not.toContain(pii);
+    // התוכן עדיין נשמר ב-outbox (נמחק אחרי 24 שעות)
+    expect((raw.prepare("SELECT body FROM notification_outbox WHERE channel = 'email'").get() as { body: string }).body).toContain("דנה כהן");
   });
 });

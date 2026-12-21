@@ -162,6 +162,9 @@ export interface PushSubscriptionTarget extends PushKeys {
   endpoint: string;
 }
 
+/** זמן מקסימלי לבקשה אחת לשרת push. */
+export const PUSH_TIMEOUT_MS = 8000;
+
 export type PushOutcome = "sent" | "gone" | "failed";
 
 export interface PushSendResult {
@@ -171,13 +174,22 @@ export interface PushSendResult {
 
 /**
  * שולח הודעה אחת למנוי. 201/200/202 = נשלח. 404/410 = המנוי כבר לא קיים (למחוק).
- * כל השאר (429, 5xx, שגיאת רשת) = נכשל, ואפשר לנסות שוב.
+ * כל השאר (429, 5xx, שגיאת רשת, timeout, הפניה) = נכשל, ואפשר לנסות שוב.
+ * הפניה (3xx) לא נעקבת: כך שרת push לא יכול לשלוח אותנו לכתובת מחוץ לרשימת השרתים המותרים.
  */
 export async function sendWebPush(
   sub: PushSubscriptionTarget,
   payload: string,
   vapid: VapidKeys,
-  opts: { ttlSec?: number; urgency?: "very-low" | "low" | "normal" | "high"; topic?: string; fetchImpl?: typeof fetch; now?: Date } = {},
+  opts: {
+    ttlSec?: number;
+    urgency?: "very-low" | "low" | "normal" | "high";
+    topic?: string;
+    fetchImpl?: typeof fetch;
+    now?: Date;
+    /** ברירת מחדל PUSH_TIMEOUT_MS. שרת שלא עונה בזמן = נכשל. */
+    timeoutMs?: number;
+  } = {},
 ): Promise<PushSendResult> {
   const body = await encryptPayload(sub, enc.encode(payload));
   const jwt = await vapidJwt(sub.endpoint, vapid, opts.now);
@@ -190,7 +202,15 @@ export async function sendWebPush(
   };
   if (opts.topic) headers.Topic = opts.topic;
   try {
-    const res = await (opts.fetchImpl ?? fetch)(sub.endpoint, { method: "POST", headers, body: body as BodyInit });
+    const res = await (opts.fetchImpl ?? fetch)(sub.endpoint, {
+      method: "POST",
+      headers,
+      body: body as BodyInit,
+      redirect: "manual",
+      signal: AbortSignal.timeout(opts.timeoutMs ?? PUSH_TIMEOUT_MS),
+    });
+    // redirect: "manual" – ב-Workers מחזיר את ה-3xx עצמו; בדפדפן/Node: opaqueredirect עם status 0
+    if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) return { outcome: "failed", status: res.status || null };
     if (res.status === 404 || res.status === 410) return { outcome: "gone", status: res.status };
     return { outcome: res.ok ? "sent" : "failed", status: res.status };
   } catch {
@@ -204,7 +224,7 @@ export async function sendWebPush(
  * שרתי push מוכרים בלבד (מונע שליחת בקשות מהשרת לכתובת שרירותית – SSRF – גם מתוך אזור הניהול).
  * כרום/אנדרואיד/אדג' (FCM), פיירפוקס (Mozilla), ספארי/iOS (Apple), Windows (WNS).
  */
-const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /^web\.push\.apple\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /^web\.push\.apple\.com$/, /\.notify\.windows\.com$/];
 
 export function isAllowedEndpoint(endpoint: string): boolean {
   if (typeof endpoint !== "string" || endpoint.length > 1000) return false;

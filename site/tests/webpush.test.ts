@@ -2,7 +2,7 @@
  * F6: Web Push – הצפנה (RFC 8291) מול וקטור הבדיקה בנספח A, וחתימת VAPID (RFC 8292) שנבדקת עם Web Crypto.
  */
 import { describe, expect, it, vi } from "vitest";
-import {
+import { PUSH_TIMEOUT_MS,
   b64urlDecode,
   b64urlEncode,
   encryptPayload,
@@ -160,6 +160,57 @@ describe("שליחה", () => {
     expect((await with_(async () => new Response(null, { status: 500 }))).outcome).toBe("failed");
     expect(await with_(async () => Promise.reject(new Error("net")))).toEqual({ outcome: "failed", status: null });
   });
+
+  it("שרת שנתקע → נכשל אחרי ה-timeout (abort), לא מחכים לנצח", async () => {
+    const v = await newVapid();
+    const s = await newSubscriber();
+    const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/x", ...s.keys };
+    let seen: RequestInit | undefined;
+    // fetch שלא עונה לעולם, רק מכבד את ה-signal (כמו fetch אמיתי)
+    const hang = (_u: string, init: RequestInit) => {
+      seen = init;
+      return new Promise<Response>((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason)));
+    };
+    const t0 = Date.now();
+    const r = await sendWebPush(sub, "x", v, { fetchImpl: hang as never, timeoutMs: 50 });
+    expect(r).toEqual({ outcome: "failed", status: null });
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(seen!.signal).toBeInstanceOf(AbortSignal);
+    expect(seen!.redirect).toBe("manual");
+  });
+
+  it("ברירת המחדל: timeout של 8 שניות על כל בקשה", async () => {
+    expect(PUSH_TIMEOUT_MS).toBe(8000);
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    const v = await newVapid();
+    const s = await newSubscriber();
+    await sendWebPush({ endpoint: "https://fcm.googleapis.com/fcm/send/x", ...s.keys }, "x", v, {
+      fetchImpl: (async () => new Response(null, { status: 201 })) as never,
+    });
+    expect(spy).toHaveBeenCalledWith(8000);
+    spy.mockRestore();
+  });
+
+  it("הפניה (3xx / opaqueredirect) = נכשל, לא נעקבת", async () => {
+    const v = await newVapid();
+    const s = await newSubscriber();
+    const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/x", ...s.keys };
+    const calls: string[] = [];
+    const redirecting = async (u: string) => {
+      calls.push(u);
+      return new Response(null, { status: 307, headers: { Location: "https://169.254.169.254/latest" } });
+    };
+    expect(await sendWebPush(sub, "x", v, { fetchImpl: redirecting as never })).toEqual({ outcome: "failed", status: 307 });
+    expect(calls).toEqual(["https://fcm.googleapis.com/fcm/send/x"]);
+    const opaque = async () => Object.assign(new Response(null, { status: 200 }), {}) as Response;
+    const fake = async () => {
+      const r = await opaque();
+      Object.defineProperty(r, "type", { value: "opaqueredirect" });
+      Object.defineProperty(r, "status", { value: 0 });
+      return r;
+    };
+    expect(await sendWebPush(sub, "x", v, { fetchImpl: fake as never })).toEqual({ outcome: "failed", status: null });
+  });
 });
 
 describe("בדיקת מנוי (SSRF ומפתחות)", () => {
@@ -168,7 +219,6 @@ describe("בדיקת מנוי (SSRF ומפתחות)", () => {
       "https://fcm.googleapis.com/fcm/send/abc",
       "https://updates.push.services.mozilla.com/wpush/v2/abc",
       "https://web.push.apple.com/QGk",
-      "https://api.push.apple.com/x",
       "https://wns2-par02p.notify.windows.com/w/?token=x",
     ]) expect(isAllowedEndpoint(ok), ok).toBe(true);
     for (const bad of [
@@ -180,6 +230,8 @@ describe("בדיקת מנוי (SSRF ומפתחות)", () => {
       "https://user:pw@fcm.googleapis.com/x",
       "https://fcm.googleapis.com:8443/x",
       "javascript:alert(1)",
+      "https://api.push.apple.com/x",
+      "https://evil.push.apple.com/x",
       `https://fcm.googleapis.com/${"a".repeat(1000)}`,
     ]) expect(isAllowedEndpoint(bad), bad).toBe(false);
   });

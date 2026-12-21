@@ -11,7 +11,7 @@ import type {
 import type { OutboxSink } from "./outbox";
 
 /**
- * ספקים מדומים: לא שולחים כלום החוצה. כל הודעה נרשמת ב-outbox ומודפסת ללוג.
+ * ספקים מדומים: לא שולחים כלום החוצה. כל הודעה נרשמת ב-outbox, ובלוג רק שורת סיכום בלי פרטים אישיים.
  * `failNext` מאפשר לבדוק התנהגות בכישלון ספק (F10: "שליחה שנכשלה").
  */
 interface MockOptions {
@@ -39,7 +39,9 @@ abstract class MockBase {
     const error = failed ? "mock failure" : null;
     const id = await this.opts.sink.write({ channel, provider: this.name, recipient, subject, body, status, error });
     if (this.opts.log !== false) {
-      console.log(`[notify:mock] ${channel} -> ${maskRecipient(recipient)} (${status}): ${subject ? `${subject} | ` : ""}${redactSecrets(body)}`);
+      // בלי תוכן ההודעה: הנושא והגוף כוללים שם וטלפון של לקוח (F6) או קישור אישי (F4).
+      // התוכן נשמר רק ב-outbox (נמחק אחרי 24 שעות); בלוג – נמען מוסתר, סטטוס ומזהה השורה ב-outbox.
+      console.log(`[notify:mock] ${channel} -> ${maskRecipient(recipient)} (${status}) outbox #${id ?? "-"}`);
     }
     return failed ? { ok: false, id, error: "mock failure" } : { ok: true, id };
   }

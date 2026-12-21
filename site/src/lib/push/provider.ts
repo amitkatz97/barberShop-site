@@ -12,9 +12,9 @@ export class WebPushProvider implements PushProvider {
     private readonly opts: { fetchImpl?: typeof fetch } = {},
   ) {}
 
-  async send(sub: PushSubscriptionRecord, m: PushMessage): Promise<SendResult> {
+  async send(sub: PushSubscriptionRecord, m: PushMessage, o: { timeoutMs?: number } = {}): Promise<SendResult> {
     const payload = JSON.stringify({ title: m.title, body: m.body, url: m.url ?? "/admin", tag: m.tag });
-    const r = await sendWebPush(sub, payload, this.vapid, { fetchImpl: this.opts.fetchImpl, topic: undefined });
+    const r = await sendWebPush(sub, payload, this.vapid, { fetchImpl: this.opts.fetchImpl, timeoutMs: o.timeoutMs });
     return {
       ok: r.outcome === "sent",
       gone: r.outcome === "gone",
