@@ -265,6 +265,9 @@ export type SubmitOutcome =
       code: string;
       start: Date;
       phone: string;
+      /** לשליחת ההתראה לספר (F6) */
+      name: string;
+      serviceName: string;
       /** שליחה חוזרת של טופס שכבר קבע את התור: אין תור חדש ואין SMS נוסף */
       duplicate?: boolean;
     };
@@ -383,7 +386,7 @@ export async function submitBooking(ctx: SubmitContext, form: DetailsForm): Prom
   let keyTaken = false;
   if (canDedupe) {
     const dup = await findDuplicate(db, form.formKey!, service.id, phoneR.e164, form.day!, form.time!);
-    if (dup.match) return { kind: "booked", appointmentId: dup.id, code: dup.code, start: dup.start, phone: phoneR.e164, duplicate: true };
+    if (dup.match) return { kind: "booked", appointmentId: dup.id, code: dup.code, start: dup.start, phone: phoneR.e164, name: nameR.ok ? nameR.name : form.name, serviceName: service.name, duplicate: true };
     keyTaken = dup.taken;
   }
 
@@ -424,18 +427,20 @@ export async function submitBooking(ctx: SubmitContext, form: DetailsForm): Prom
     // אם היא בדיוק אותו תור – אותו אישור; אחרת – קוד אקראי חדש, ניסיון אחד נוסף.
     if (canDedupe) {
       const dup = await findDuplicate(db, form.formKey!, service.id, phoneR.e164, form.day!, form.time!);
-      if (dup.match) return { kind: "booked", appointmentId: dup.id, code: dup.code, start: dup.start, phone: phoneR.e164, duplicate: true };
+      if (dup.match) return { kind: "booked", appointmentId: dup.id, code: dup.code, start: dup.start, phone: phoneR.e164, name: nameR.ok ? nameR.name : form.name, serviceName: service.name, duplicate: true };
     }
     code = generateManageCode();
     result = await insert(code);
     if (!result.ok && result.reason === "code_taken") throw new Error("manage code collision after retry");
   }
-  if (result.ok) return { kind: "booked", appointmentId: result.id, code, start, phone: phoneR.e164 };
+  if (result.ok) {
+    return { kind: "booked", appointmentId: result.id, code, start, phone: phoneR.e164, name: nameR.name, serviceName: service.name };
+  }
 
   // שתי שליחות מקבילות של אותו טופס: השנייה "הפסידה" לראשונה – שהיא אותו תור
   if (canDedupe && !keyTaken) {
     const dup = await findDuplicate(db, form.formKey!, service.id, phoneR.e164, form.day!, form.time!);
-    if (dup.match) return { kind: "booked", appointmentId: dup.id, code: dup.code, start: dup.start, phone: phoneR.e164, duplicate: true };
+    if (dup.match) return { kind: "booked", appointmentId: dup.id, code: dup.code, start: dup.start, phone: phoneR.e164, name: nameR.ok ? nameR.name : form.name, serviceName: service.name, duplicate: true };
   }
 
   // 6. הפסדנו במרוץ: שעות חלופיות לפי המצב העדכני

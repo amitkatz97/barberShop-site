@@ -33,6 +33,14 @@ export default defineConfig((ctx) => {
         // ראו docs/deployment.md. בלי הסודות ההתחברות סגורה (503), ושאר האתר עובד כרגיל.
         ADMIN_PASSWORD_HASH: bindings.secret(),
         ADMIN_SESSION_SECRET: bindings.secret(),
+        // F6 – התראות Web Push לספר. זוג מפתחות VAPID שמייצרים בעצמנו (scripts/vapid-keys.mjs),
+        // מוגדרים כסודות בפלטפורמה (DevOps). בלי שניהם – אין push, וההתראה נשלחת למייל הגיבוי.
+        VAPID_PUBLIC_KEY: bindings.secret(),
+        VAPID_PRIVATE_KEY: bindings.secret(),
+        // איך שירותי ה-push (Google/Apple/Mozilla) יכולים לפנות למפעיל האתר: כתובת האתר (לא סוד).
+        // ל-production – יוגדר בשער 3 עם הדומיין הסופי; עד אז אין שם push (רק מייל גיבוי).
+        ...(isLive ? {} : { VAPID_SUBJECT: bindings.text("https://kobi-toledano-site-staging.amitkatz97.workers.dev") }),
+        // NOTIFY_EMAIL (כתובת המייל של הספר לגיבוי) – עוד לא מוגדר. ספק המייל נבחר בשער 3.
       },
     },
   };

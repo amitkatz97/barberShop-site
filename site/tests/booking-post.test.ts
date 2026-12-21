@@ -64,7 +64,7 @@ async function done(path: string, ip = "198.51.100.1") {
 }
 
 const valid = { service: "1", day: "2026-12-22", time: "10:15", name: "ישראל ישראלי", phone: "050-123 4567" };
-const outbox = () => raw.prepare("SELECT recipient, body FROM notification_outbox").all() as { recipient: string; body: string }[];
+const outbox = () => raw.prepare("SELECT recipient, body FROM notification_outbox WHERE channel = 'sms'").all() as { recipient: string; body: string }[];
 const n = (sql: string) => (raw.prepare(sql).get() as { n: number }).n;
 
 describe("POST /book – קביעת תור", () => {

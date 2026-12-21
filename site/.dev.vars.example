@@ -5,3 +5,10 @@
 # (הגיבוב נוצר עם: node scripts/admin-password-hash.mjs)
 ADMIN_PASSWORD_HASH='pbkdf2-sha256$30000$asxFJ2SoGv6Iu3R9wbk5Aw$fcaFbGfCPIoZpoQJRDxYufrTtrYdFrtXjg4mQp2xH_U'
 ADMIN_SESSION_SECRET='dev-only-fake-session-secret-do-not-use-anywhere-else'
+#
+# F6 – התראות push לספר (אופציונלי בפיתוח). מייצרים זוג מפתחות משלכם, מחוץ לריפו:
+#   node scripts/vapid-keys.mjs ~/vapid-dev.key   → מדפיס את הציבורי, הפרטי נכתב לקובץ
+# VAPID_PUBLIC_KEY='...'
+# VAPID_PRIVATE_KEY='...'
+# VAPID_SUBJECT='mailto:dev@example.com'   (חייב להתחיל ב-mailto: או https://)
+# NOTIFY_EMAIL='barber@example.com'

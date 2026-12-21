@@ -1,0 +1,439 @@
+---
+/**
+ * F6 – מסך "התראות": הפעלת התראות push במכשיר, התראת בדיקה, ורשימת המכשירים הרשומים.
+ * בלי JavaScript: שליחת בדיקה ומחיקת מכשיר עובדות כטפסים רגילים (POST → 303 → GET).
+ * ההפעלה עצמה (בקשת הרשאה + רישום) חייבת JavaScript – כך הדפדפנים בנויים.
+ * סשן + Origin (CSRF) נבדקים ב-src/middleware.ts.
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { getDb } from "../../lib/db";
+import { bookingEnv } from "../../lib/booking-runtime";
+import { sendBarberNotification } from "../../lib/booking-notify";
+import { testMessage } from "../../lib/notify/barber";
+import { vapidFromEnv } from "../../lib/push/webpush";
+import { deleteDevice, deviceDateText, listDevices } from "../../lib/push/subscriptions";
+
+export const prerender = false;
+
+const db = getDb();
+const cfg = bookingEnv();
+const vapid = vapidFromEnv(cfg);
+let pageError: string | null = null;
+
+if (Astro.request.method === "POST") {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    form = null;
+  }
+  const intent = form?.get("intent");
+  const idField = form?.get("id");
+  const id = typeof idField === "string" && /^\d{1,9}$/.test(idField) ? Number(idField) : 0;
+  if (intent === "delete" && id > 0) {
+    const removed = await deleteDevice(db, id);
+    return Astro.redirect(`/admin/notifications?${removed ? "removed=1" : "missing=1"}`, 303);
+  }
+  if (intent === "test") {
+    const r = await sendBarberNotification(cfg, testMessage());
+    const q = new URLSearchParams();
+    if (!r) q.set("test", "error");
+    else {
+      q.set("test", r.pushSent > 0 ? "sent" : r.pushFailed > 0 || r.removed > 0 ? "failed" : "none");
+      q.set("n", String(r.pushSent));
+      q.set("email", r.email);
+    }
+    return Astro.redirect(`/admin/notifications?${q}`, 303);
+  }
+  Astro.response.status = 400;
+  pageError = "הבקשה לא תקינה. רענן את הדף ונסה שוב.";
+}
+
+const devices = await listDevices(db);
+const sp = Astro.url.searchParams;
+const test = sp.get("test");
+const sentCount = Math.max(0, Number(sp.get("n")) || 0);
+const email = sp.get("email");
+const emailLine =
+  email === "sent"
+    ? "נשלח גם מייל גיבוי."
+    : email === "not_configured"
+      ? "גם מייל הגיבוי עוד לא הוגדר (יוגדר בשלב ההקמה)."
+      : email === "failed"
+        ? "גם מייל הגיבוי לא נשלח."
+        : "";
+---
+
+<AdminLayout title="התראות" tab="notifications">
+  <h1>התראות</h1>
+  <p class="muted intro">כשלקוח קובע תור, מגיעה לטלפון שלך התראה עם השם, הטלפון, התספורת והשעה. אם ההתראה לא מגיעה לאף מכשיר, נשלח מייל במקומה.</p>
+
+  {
+    pageError && (
+      <div class="msg msg--error" role="alert" tabindex="-1" autofocus>
+        <span class="msg__icon" aria-hidden="true">!</span>
+        <div class="msg__body">
+          <p class="msg__title">{pageError}</p>
+        </div>
+      </div>
+    )
+  }
+  {
+    test === "sent" && (
+      <div class="msg msg--success" role="status">
+        <span class="msg__icon" aria-hidden="true">✓</span>
+        <div class="msg__body">
+          <p class="msg__title">{sentCount === 1 ? "התראת הבדיקה נשלחה למכשיר אחד." : `התראת הבדיקה נשלחה ל-${sentCount} מכשירים.`}</p>
+          <p>אם היא לא הופיעה תוך דקה, בדוק שההתראות לא מושתקות בהגדרות הטלפון.</p>
+        </div>
+      </div>
+    )
+  }
+  {
+    (test === "failed" || test === "none" || test === "error") && (
+      <div class="msg msg--error" role="alert">
+        <span class="msg__icon" aria-hidden="true">!</span>
+        <div class="msg__body">
+          <p class="msg__title">
+            {test === "none"
+              ? "אין מכשירים רשומים, אז ההתראה לא נשלחה לטלפון."
+              : test === "failed"
+                ? "ההתראה לא הגיעה לאף מכשיר."
+                : "השליחה נכשלה. נסה שוב בעוד רגע."}
+          </p>
+          {emailLine && <p>{emailLine}</p>}
+          {test !== "error" && <p>הפעל התראות במכשיר למטה, ונסה שוב.</p>}
+        </div>
+      </div>
+    )
+  }
+  {
+    sp.has("removed") && (
+      <div class="msg msg--success" role="status">
+        <span class="msg__icon" aria-hidden="true">✓</span>
+        <div class="msg__body">
+          <p>המכשיר הוסר. הוא לא יקבל יותר התראות.</p>
+        </div>
+      </div>
+    )
+  }
+
+  <section class="card notif-card" aria-labelledby="this-device-title">
+    <h2 id="this-device-title" class="notif-card__title">המכשיר הזה</h2>
+    {
+      vapid ? (
+        <div id="push-setup" data-key={vapid.publicKey}>
+          <p id="push-state" class="notif-state" role="status" aria-live="polite">
+            <noscript>כדי להפעיל התראות צריך JavaScript פעיל בדפדפן.</noscript>
+          </p>
+          <div class="notif-actions">
+            <button type="button" class="btn" id="push-enable" hidden data-busy="מפעיל…">
+              הפעל התראות במכשיר הזה
+            </button>
+            <button type="button" class="btn btn--ghost btn--sm" id="push-disable" hidden data-busy="מכבה…">
+              כבה במכשיר הזה
+            </button>
+          </div>
+          <div class="field__hint notif-ios" id="push-ios" hidden>
+            <p>
+              <strong>באייפון:</strong> התראות עובדות רק מהאייקון במסך הבית (iOS 16.4 ומעלה).
+            </p>
+            <ol>
+              <li>פתח את האתר בספארי.</li>
+              <li>לחץ על כפתור השיתוף ובחר "הוספה למסך הבית".</li>
+              <li>פתח את "ניהול מספרה" מהאייקון החדש, היכנס, וחזור למסך הזה.</li>
+            </ol>
+          </div>
+        </div>
+      ) : (
+        <p class="notif-state">ההתראות עוד לא הוגדרו בשרת. זה חלק משלב ההקמה, והצוות יגדיר אותן.</p>
+      )
+    }
+  </section>
+
+  <section class="card notif-card" aria-labelledby="test-title">
+    <h2 id="test-title" class="notif-card__title">בדיקה</h2>
+    <p class="muted">שולח התראה לכל המכשירים הרשומים, כדי לוודא שהיא מגיעה.</p>
+    <form method="post">
+      <input type="hidden" name="intent" value="test" />
+      <button type="submit" class="btn btn--ghost btn--sm" data-busy="שולח…">שלח התראת בדיקה</button>
+    </form>
+  </section>
+
+  <section class="card notif-card" aria-labelledby="devices-title">
+    <h2 id="devices-title" class="notif-card__title">מכשירים רשומים</h2>
+    {
+      devices.length === 0 ? (
+        <p class="muted">עוד אין מכשירים. הפעל התראות בטלפון שלך כדי לקבל הודעה על כל תור חדש.</p>
+      ) : (
+        <ul class="devices" role="list">
+          {devices.map((d) => {
+            const added = deviceDateText(d.createdAt);
+            const last = deviceDateText(d.lastSuccessAt);
+            const name = d.label ?? "מכשיר";
+            return (
+              <li class="device" data-device-id={d.id}>
+                <div class="device__info">
+                  <p class="device__name">
+                    <bdi>{name}</bdi>
+                    <span class="device__this" hidden>
+                      {" "}
+                      (המכשיר הזה)
+                    </span>
+                  </p>
+                  <p class="device__meta">
+                    נוסף <bdi>{added}</bdi>
+                    {last ? (
+                      <>
+                        {" · "}התראה אחרונה נשלחה <bdi>{last}</bdi>
+                      </>
+                    ) : (
+                      " · עוד לא נשלחה התראה"
+                    )}
+                  </p>
+                </div>
+                <form method="post">
+                  <input type="hidden" name="intent" value="delete" />
+                  <input type="hidden" name="id" value={d.id} />
+                  <button type="submit" class="btn btn--danger btn--sm" data-busy="מסיר…">
+                    הסר<span class="visually-hidden">: {name}</span>
+                  </button>
+                </form>
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+  </section>
+</AdminLayout>
+
+<script>
+  // F6: הפעלת התראות במכשיר. requestPermission נקרא ישר מהלחיצה (חובה באייפון).
+  const root = document.getElementById("push-setup");
+  const stateEl = document.getElementById("push-state");
+  const enableBtn = document.getElementById("push-enable") as HTMLButtonElement | null;
+  const disableBtn = document.getElementById("push-disable") as HTMLButtonElement | null;
+  const iosHelp = document.getElementById("push-ios");
+  const DEVICE_KEY = "push-device-id";
+  const API = "/api/admin/push-subscriptions";
+
+  const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const standalone =
+    window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+  function setState(text: string, show: "enable" | "disable" | "none") {
+    if (stateEl) stateEl.textContent = text;
+    if (enableBtn) enableBtn.hidden = show !== "enable";
+    if (disableBtn) disableBtn.hidden = show !== "disable";
+  }
+  function busy(b: HTMLButtonElement | null, on: boolean) {
+    if (!b) return;
+    if (on) {
+      b.setAttribute("aria-busy", "true");
+      b.dataset.label = b.textContent ?? "";
+      b.textContent = b.dataset.busy ?? b.textContent;
+    } else {
+      b.removeAttribute("aria-busy");
+      if (b.dataset.label) b.textContent = b.dataset.label;
+    }
+  }
+  function keyBytes(b64url: string): Uint8Array<ArrayBuffer> {
+    const b64 = b64url.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64url.length + 3) % 4);
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function markThisDevice(): boolean {
+    const id = localStorage.getItem(DEVICE_KEY);
+    const li = id ? document.querySelector<HTMLElement>(`[data-device-id="${CSS.escape(id)}"]`) : null;
+    li?.querySelector<HTMLElement>(".device__this")?.removeAttribute("hidden");
+    return Boolean(li);
+  }
+
+  async function currentSubscription(): Promise<PushSubscription | null> {
+    const reg = await navigator.serviceWorker.getRegistration("/admin");
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+
+  async function refresh() {
+    if (!supported) {
+      if (isIos && !standalone) {
+        setState("כדי לקבל התראות באייפון, צריך קודם להוסיף את אזור הניהול למסך הבית.", "none");
+        if (iosHelp) iosHelp.hidden = false;
+      } else {
+        setState("הדפדפן הזה לא תומך בהתראות. נסה בכרום, או באייפון מהאייקון במסך הבית.", "none");
+      }
+      return;
+    }
+    if (Notification.permission === "denied") {
+      setState(
+        "ההתראות חסומות במכשיר הזה. כדי לאפשר: בהגדרות הדפדפן או הטלפון, אשר התראות לאתר הזה, ואז רענן את הדף.",
+        "none",
+      );
+      return;
+    }
+    const sub = await currentSubscription().catch(() => null);
+    if (sub && Notification.permission === "granted" && markThisDevice()) {
+      setState("ההתראות פעילות במכשיר הזה.", "disable");
+    } else {
+      setState("ההתראות כבויות במכשיר הזה.", "enable");
+    }
+  }
+
+  enableBtn?.addEventListener("click", async () => {
+    if (enableBtn.getAttribute("aria-busy") === "true") return;
+    busy(enableBtn, true);
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        busy(enableBtn, false);
+        await refresh();
+        if (permission === "default") setState("לא אישרת התראות. אפשר לנסות שוב.", "enable");
+        return;
+      }
+      await navigator.serviceWorker.register("/admin-sw.js", { scope: "/admin" });
+      const reg = await navigator.serviceWorker.ready;
+      const key = keyBytes(root?.dataset.key ?? "");
+      let sub = await reg.pushManager.getSubscription();
+      // מנוי ישן עם מפתח VAPID אחר (אחרי החלפת מפתחות) לא יעבוד – מחליפים אותו
+      const oldKey = sub?.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
+      if (sub && (!oldKey || oldKey.length !== key.length || oldKey.some((b, i) => b !== key[i]))) {
+        await sub.unsubscribe();
+        sub = null;
+      }
+      sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      const res = await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(sub.toJSON()),
+      });
+      if (res.status === 401) {
+        location.href = "/admin/login?next=/admin/notifications";
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as { id?: number; error?: string; max?: number };
+      if (!res.ok || !data.id) {
+        busy(enableBtn, false);
+        setState(
+          data.error === "limit"
+            ? `כבר רשומים ${data.max ?? ""} מכשירים. הסר מכשיר ישן מהרשימה ונסה שוב.`
+            : "ההפעלה נכשלה. נסה שוב בעוד רגע.",
+          "enable",
+        );
+        return;
+      }
+      localStorage.setItem(DEVICE_KEY, String(data.id));
+      location.replace("/admin/notifications?enabled=1");
+    } catch {
+      busy(enableBtn, false);
+      setState("ההפעלה נכשלה. בדוק שההתראות מותרות לדפדפן בהגדרות הטלפון, ונסה שוב.", "enable");
+    }
+  });
+
+  disableBtn?.addEventListener("click", async () => {
+    if (disableBtn.getAttribute("aria-busy") === "true") return;
+    busy(disableBtn, true);
+    try {
+      const sub = await currentSubscription();
+      if (sub) {
+        await fetch(API, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        });
+        await sub.unsubscribe();
+      }
+      localStorage.removeItem(DEVICE_KEY);
+      location.replace("/admin/notifications?removed=1");
+    } catch {
+      busy(disableBtn, false);
+      setState("הכיבוי נכשל. נסה שוב בעוד רגע.", "disable");
+    }
+  });
+
+  if (root) {
+    if (new URLSearchParams(location.search).has("enabled")) {
+      // אחרי הפעלה: הודעה, וניקוי הכתובת כדי שרענון לא יציג אותה שוב
+      history.replaceState(null, "", "/admin/notifications");
+      refresh().then(() => {
+        if (stateEl?.textContent === "ההתראות פעילות במכשיר הזה.")
+          stateEl.textContent = "ההתראות הופעלו במכשיר הזה. כדאי לשלוח התראת בדיקה.";
+      });
+    } else {
+      refresh();
+    }
+  }
+</script>
+
+<style>
+  .intro {
+    margin-bottom: var(--sp-6);
+  }
+  .notif-card {
+    max-width: none;
+    padding: var(--sp-5);
+    margin-bottom: var(--sp-4);
+  }
+  .notif-card__title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0 0 var(--sp-3);
+  }
+  .notif-state {
+    margin: 0 0 var(--sp-4);
+    font-weight: 600;
+  }
+  .notif-state:empty {
+    display: none;
+  }
+  .notif-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-3);
+  }
+  .notif-ios {
+    margin-top: var(--sp-3);
+  }
+  .notif-ios ol {
+    margin: var(--sp-2) 0 0;
+    padding-inline-start: 1.25rem;
+  }
+  .notif-ios p {
+    margin: 0;
+  }
+  .devices {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--sp-3);
+  }
+  .device {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding-block: var(--sp-3);
+    border-top: 1px solid var(--line);
+  }
+  .device:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .device__name {
+    font-weight: 700;
+    margin: 0;
+  }
+  .device__meta {
+    color: var(--muted);
+    font-size: var(--fs-small);
+    margin: var(--sp-1) 0 0;
+  }
+</style>
