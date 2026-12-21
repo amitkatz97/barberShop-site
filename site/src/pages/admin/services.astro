@@ -1,0 +1,219 @@
+---
+/**
+ * F8 – ניהול סוגי תספורת. design.md 5.4: כרטיס לכל סוג, טופס עריכה בתוך הכרטיס,
+ * מחיר אופציונלי, כפתור שמירה sticky, ואחרי שמירה הודעת הצלחה במקום.
+ * בלי JavaScript: POST לאותו עמוד → הפניה (303) עם ?saved=<id> (כך רענון לא שולח שוב).
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import ServiceForm from "../../components/admin/ServiceForm.astro";
+import { getDb } from "../../lib/db";
+import {
+  DUPLICATE_NAME_ERROR,
+  createService,
+  formValuesFrom,
+  listServices,
+  nextSortOrder,
+  serviceToFormValues,
+  summaryLine,
+  updateService,
+  validateService,
+  type ServiceField,
+  type ServiceFormValues,
+} from "../../lib/services";
+
+export const prerender = false;
+
+const db = getDb();
+
+/** טופס שנכשל בולידציה: "new" או מזהה הסוג. */
+let failed: { key: "new" | number; values: ServiceFormValues; errors: Partial<Record<ServiceField, string>> } | null =
+  null;
+let pageError: string | null = null;
+
+let form: FormData | null = null;
+if (Astro.request.method === "POST") {
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    // Content-Type לא צפוי / גוף פגום → 400, לא 500
+    Astro.response.status = 400;
+    pageError = "הבקשה לא תקינה. רענן את הדף ונסה שוב.";
+  }
+}
+
+if (form) {
+  const intent = form.get("intent");
+  const values = formValuesFrom((k) => form!.get(k));
+  const idField = form.get("id");
+  const idRaw = typeof idField === "string" && /^\d{1,9}$/.test(idField) ? Number(idField) : NaN;
+  const key: "new" | number = intent === "update" ? idRaw : "new";
+
+  if (intent !== "create" && !(intent === "update" && Number.isInteger(idRaw) && idRaw > 0)) {
+    Astro.response.status = 400;
+    pageError = "הבקשה לא תקינה. רענן את הדף ונסה שוב.";
+  } else {
+    const v = validateService(values);
+    if (!v.ok) {
+      Astro.response.status = 422;
+      failed = { key, values, errors: v.errors };
+    } else {
+      const result = intent === "create" ? await createService(db, v.value) : await updateService(db, idRaw, v.value);
+      if (result.ok) {
+        const param = intent === "create" ? "added" : "saved";
+        return Astro.redirect(`/admin/services?${param}=${result.id}#service-${result.id}`, 303);
+      }
+      if (result.reason === "duplicate_name") {
+        Astro.response.status = 409;
+        failed = { key, values, errors: { name: DUPLICATE_NAME_ERROR } };
+      } else {
+        Astro.response.status = 404;
+        pageError = "הסוג הזה לא נמצא. ייתכן שהדף ישן – רענן ונסה שוב.";
+      }
+    }
+  }
+}
+
+const services = await listServices(db);
+const savedId = Number(Astro.url.searchParams.get("saved") ?? Astro.url.searchParams.get("added")) || null;
+const wasAdded = Astro.url.searchParams.has("added");
+const newValues: ServiceFormValues =
+  failed?.key === "new"
+    ? failed.values
+    : { name: "", description: "", durationMin: "", price: "", sortOrder: String(await nextSortOrder(db)), hidden: false };
+---
+
+<AdminLayout title="סוגי תספורת" tab="services">
+  <h1>סוגי תספורת</h1>
+  <p class="muted intro">מה שנשמר כאן מופיע באתר מיד. סוג מוסתר נשאר כאן, ואפשר להחזיר אותו בכל רגע.</p>
+
+  {
+    pageError && (
+      <div class="msg msg--error" role="alert" tabindex="-1" autofocus>
+        <span class="msg__icon" aria-hidden="true">!</span>
+        <div class="msg__body">
+          <p class="msg__title">{pageError}</p>
+        </div>
+      </div>
+    )
+  }
+
+  <ul class="svc-cards" role="list">
+    {
+      services.map((s) => {
+        const isFailed = failed !== null && failed.key === s.id;
+        const isSaved = savedId === s.id && !failed;
+        return (
+          <li class="card svc-card" id={`service-${s.id}`}>
+            <div class="svc-card__head">
+              <h2 class="svc-card__name" id={`service-${s.id}-name`}>
+                {s.name}
+              </h2>
+              {!s.active && <span class="tag">מוסתר מהאתר</span>}
+            </div>
+            <p class="svc-card__meta">
+              <bdi>{summaryLine(s)}</bdi> · מקום {s.sortOrder}
+            </p>
+            {isSaved && (
+              <div class="msg msg--success" role="status">
+                <span class="msg__icon" aria-hidden="true">✓</span>
+                <div class="msg__body">
+                  <p>
+                    {wasAdded ? "נוסף." : "נשמר."} {s.active ? "השינוי כבר מופיע באתר." : "הסוג מוסתר ולא מוצג ללקוחות."}
+                  </p>
+                </div>
+              </div>
+            )}
+            <details class="svc-card__edit" open={isFailed}>
+              <summary class="btn btn--ghost btn--sm">
+                עריכה<span class="visually-hidden">: {s.name}</span>
+              </summary>
+              <ServiceForm
+                prefix={`s${s.id}`}
+                intent="update"
+                serviceId={s.id}
+                values={isFailed ? failed!.values : serviceToFormValues(s)}
+                errors={isFailed ? failed!.errors : undefined}
+                submitLabel="שמור"
+              />
+            </details>
+          </li>
+        );
+      })
+    }
+  </ul>
+
+  {services.length === 0 && <p class="muted">עוד אין סוגי תספורת. הוסף את הראשון למטה.</p>}
+
+  <section class="card svc-card svc-card--new" aria-labelledby="new-title">
+    <details open={failed?.key === "new"}>
+      <summary class="btn btn--ghost btn--sm" id="new-title">+ הוספת סוג תספורת</summary>
+      <ServiceForm
+        prefix="new"
+        intent="create"
+        values={newValues}
+        errors={failed?.key === "new" ? failed.errors : undefined}
+        submitLabel="הוסף"
+      />
+    </details>
+  </section>
+</AdminLayout>
+
+<style>
+  .intro {
+    margin-bottom: var(--sp-6);
+  }
+  .svc-cards {
+    list-style: none;
+    margin: 0 0 var(--sp-4);
+    padding: 0;
+    display: grid;
+    gap: var(--sp-4);
+  }
+  .svc-card {
+    max-width: none;
+    padding: var(--sp-5);
+    scroll-margin-top: calc(var(--header-h) + var(--sp-4));
+  }
+  .svc-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2) var(--sp-3);
+  }
+  .svc-card__name {
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0;
+  }
+  .svc-card__meta {
+    color: var(--muted);
+    font-size: var(--fs-small);
+    margin: var(--sp-1) 0 var(--sp-3);
+  }
+  .svc-card .msg {
+    margin-bottom: var(--sp-3);
+  }
+  /* תגית "מוסתר": טקסט + מסגרת מקווקוות, לא רק צבע */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.75rem;
+    padding: 0 var(--sp-3);
+    border: 1.5px dashed var(--muted);
+    border-radius: var(--r-pill);
+    color: var(--muted);
+    font-size: var(--fs-small);
+    font-weight: 600;
+  }
+  details > summary {
+    list-style: none;
+    width: fit-content;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+  details[open] > summary {
+    background: rgba(243, 235, 221, 0.1);
+  }
+</style>

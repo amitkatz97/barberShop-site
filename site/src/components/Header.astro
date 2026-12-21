@@ -7,8 +7,10 @@ interface Props {
    * solid – אטומה תמיד. admin – אזור הניהול.
    */
   variant?: "overlay" | "solid" | "admin";
+  /** אדמין מחובר: כפתור "יציאה" (טופס POST, כדי שקישור חיצוני לא יוכל לנתק). */
+  adminLogout?: boolean;
 }
-const { variant = "solid" } = Astro.props;
+const { variant = "solid", adminLogout = false } = Astro.props;
 const isAdmin = variant === "admin";
 const isOverlay = variant === "overlay";
 ---
@@ -33,6 +35,13 @@ const isOverlay = variant === "overlay";
       )
     }
   </a>
+  {
+    isAdmin && adminLogout && (
+      <form class="logout" method="post" action="/admin/logout">
+        <button class="link-action logout__btn" type="submit">יציאה</button>
+      </form>
+    )
+  }
   {
     !isAdmin && (
       <nav class="site-nav" aria-label="ניווט ראשי">
@@ -138,6 +147,18 @@ const isOverlay = variant === "overlay";
       letter-spacing: 0.08em;
     }
   }
+  .logout {
+    margin: 0;
+  }
+  .logout__btn {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
   .brand__logo {
     height: 36px;
     width: auto;

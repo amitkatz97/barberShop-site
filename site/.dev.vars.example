@@ -1,3 +1,7 @@
-# העתיקו לקובץ .dev.vars (לא נכנס ל-git) רק כשיהיו סודות לפיתוח מקומי.
-# כרגע אין צורך: כל ההתראות במצב מדומה.
-# שמות הסודות העתידיים מפורטים ב-docs/deployment.md. אל תכתבו כאן ערכים אמיתיים.
+# העתיקו לקובץ .dev.vars (לא נכנס ל-git) לפיתוח מקומי: cp .dev.vars.example .dev.vars
+# אלה ערכי פיתוח מזויפים בלבד. בסביבות אמיתיות הסודות מוגדרים בפלטפורמה (ראו docs/deployment.md).
+#
+# F8 – התחברות אדמין. הסיסמה המקומית: dev-admin-password
+# (הגיבוב נוצר עם: node scripts/admin-password-hash.mjs)
+ADMIN_PASSWORD_HASH='pbkdf2-sha256$30000$asxFJ2SoGv6Iu3R9wbk5Aw$fcaFbGfCPIoZpoQJRDxYufrTtrYdFrtXjg4mQp2xH_U'
+ADMIN_SESSION_SECRET='dev-only-fake-session-secret-do-not-use-anywhere-else'

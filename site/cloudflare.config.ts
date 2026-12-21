@@ -29,6 +29,10 @@ export default defineConfig((ctx) => {
         // "mock" = אין שליחה אמיתית: הודעות נרשמות בלוג ובטבלת notification_outbox.
         // יוחלף לספק אמיתי רק אחרי אישור הבעלים (שער 3).
         NOTIFY_MODE: bindings.text("mock"),
+        // F8 – התחברות אדמין. הערכים מוגדרים כסודות בפלטפורמה (DevOps), ובפיתוח מקומי ב-.dev.vars.
+        // ראו docs/deployment.md. בלי הסודות ההתחברות סגורה (503), ושאר האתר עובד כרגיל.
+        ADMIN_PASSWORD_HASH: bindings.secret(),
+        ADMIN_SESSION_SECRET: bindings.secret(),
       },
     },
   };
