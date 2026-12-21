@@ -1,15 +1,626 @@
 ---
+/**
+ * F7 – ניהול זמינות. design.md 5.4: לכל יום בשבוע כרטיס עם טווחים (type="time"), "הוסף טווח",
+ * ו-checkbox "יום חופש". אזהרה על תור קיים = הודעת שגיאה מעל כפתור השמירה.
+ *
+ * עובד בלי JavaScript: כל כפתור הוא submit לאותו עמוד. "הוסף טווח" / "הסר" רק מציגים את הטופס מחדש
+ * (בלי לשמור); "שמור" שומר. הצלחה → הפניה (303), כך שרענון לא שולח שוב.
+ * שינוי בזמינות לא מבטל תורים: אם יש תור שייצא מחוץ לזמינות, מוצגת אזהרה וצריך לאשר ("שמור בכל זאת").
+ */
 import AdminLayout from "../../layouts/AdminLayout.astro";
+import { getDb } from "../../lib/db";
+import { findConflicts, type Conflict } from "../../lib/availability";
+import {
+  MAX_RANGES_PER_DAY,
+  addBlock,
+  blockValuesFrom,
+  deleteBlock,
+  describeBlock,
+  emptyBlockValues,
+  listBlocks,
+  loadUpcomingAppointments,
+  loadWeekly,
+  saveWeekly,
+  validateBlock,
+  validateWeek,
+  weekValuesFrom,
+  weekValuesFromRanges,
+  type AppointmentRow,
+  type BlockField,
+  type BlockValues,
+  type WeekValues,
+} from "../../lib/availability-admin";
+import { WEEKDAY_NAMES, formatLocalTime, formatShortDate, localDateOf } from "../../lib/time";
 
 export const prerender = false;
+
+const db = getDb();
+const now = new Date();
+
+let weekValues: WeekValues | null = null;
+let weekErrors: Record<number, string[]> = {};
+let weekConflicts: Conflict<AppointmentRow>[] = [];
+let blockValues: BlockValues = emptyBlockValues();
+let blockErrors: Partial<Record<BlockField, string>> = {};
+let blockConflicts: Conflict<AppointmentRow>[] = [];
+let blockFormOpen = false;
+let pageError: string | null = null;
+
+let form: FormData | null = null;
+if (Astro.request.method === "POST") {
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    Astro.response.status = 400;
+    pageError = "הבקשה לא תקינה. רענן את הדף ונסה שוב.";
+  }
+}
+
+if (form) {
+  const op = String(form.get("op") ?? "");
+  const get = (k: string) => form!.get(k);
+
+  if (op === "save" || op === "save-confirm" || op.startsWith("add:") || op.startsWith("remove:")) {
+    const values = weekValuesFrom(get);
+    if (op.startsWith("add:")) {
+      const wd = Number(op.slice(4));
+      const day = values[wd];
+      if (day && day.ranges.length < MAX_RANGES_PER_DAY) {
+        day.ranges.push({ start: "", end: "" });
+        day.closed = false;
+      }
+      weekValues = values;
+    } else if (op.startsWith("remove:")) {
+      const [, wdRaw, iRaw] = op.split(":");
+      values[Number(wdRaw)]?.ranges.splice(Number(iRaw), 1);
+      weekValues = values;
+    } else {
+      const v = validateWeek(values);
+      if (!v.ok) {
+        Astro.response.status = 422;
+        weekValues = values;
+        weekErrors = v.errors;
+      } else {
+        const [appointments, blocks] = await Promise.all([loadUpcomingAppointments(db, now), listBlocks(db, now)]);
+        const conflicts = findConflicts(appointments, v.ranges, blocks, now);
+        // תורים שכבר היו מחוץ לזמינות לפני השינוי לא מקפיצים אזהרה מחדש
+        const before = new Set(findConflicts(appointments, await loadWeekly(db), blocks, now).map((c) => c.appointment.id));
+        const fresh = conflicts.filter((c) => !before.has(c.appointment.id));
+        if (fresh.length > 0 && op !== "save-confirm") {
+          Astro.response.status = 409;
+          weekValues = values;
+          weekConflicts = fresh;
+        } else {
+          await saveWeekly(db, v.ranges);
+          return Astro.redirect("/admin/availability?saved=week#week", 303);
+        }
+      }
+    }
+  } else if (op === "block-add" || op === "block-add-confirm") {
+    blockFormOpen = true;
+    const values = blockValuesFrom(get);
+    const v = validateBlock(values, now);
+    if (!v.ok) {
+      Astro.response.status = 422;
+      blockValues = values;
+      blockErrors = v.errors;
+    } else {
+      const appointments = await loadUpcomingAppointments(db, now);
+      const conflicts = findConflicts(appointments, [], [{ start: v.block.start, end: v.block.end }], now).filter(
+        (c) => c.reason === "blocked",
+      );
+      if (conflicts.length > 0 && op !== "block-add-confirm") {
+        Astro.response.status = 409;
+        blockValues = values;
+        blockConflicts = conflicts;
+      } else {
+        const id = await addBlock(db, v.block);
+        return Astro.redirect(`/admin/availability?saved=block&id=${id}#blocks`, 303);
+      }
+    }
+  } else if (op === "block-delete") {
+    const idRaw = String(form.get("id") ?? "");
+    if (/^\d{1,9}$/.test(idRaw)) await deleteBlock(db, Number(idRaw));
+    return Astro.redirect("/admin/availability?deleted=block#blocks", 303);
+  } else if (!pageError) {
+    Astro.response.status = 400;
+    pageError = "הבקשה לא תקינה. רענן את הדף ונסה שוב.";
+  }
+}
+
+// הודעות הצלחה רק בטעינה שאחרי ההפניה (GET), לא כשטופס חוזר עם שגיאה
+const isGet = Astro.request.method === "GET";
+const savedWeek = isGet && Astro.url.searchParams.get("saved") === "week";
+const savedBlock = isGet && Astro.url.searchParams.get("saved") === "block";
+const deletedBlock = isGet && Astro.url.searchParams.get("deleted") === "block";
+
+const week: WeekValues = weekValues ?? weekValuesFromRanges(await loadWeekly(db));
+// כל יום מציג לפחות שורה אחת (ריקה), כדי שאפשר יהיה לפתוח יום סגור בלי JavaScript
+const weekRows = week.map((d) => ({ ...d, ranges: d.ranges.length ? d.ranges : [{ start: "", end: "" }] }));
+const blocks = await listBlocks(db, now);
+const today = localDateOf(now);
+const apptLine = (a: AppointmentRow) =>
+  `${formatShortDate(localDateOf(a.start))} ${formatLocalTime(a.start)} · ${a.customerName} · ${a.serviceName}`;
+const blockFieldOrder: BlockField[] = ["dateFrom", "dateTo", "timeFrom", "timeTo", "reason"];
+const blockLabels: Record<BlockField, string> = {
+  dateFrom: "תאריך",
+  dateTo: "עד תאריך",
+  timeFrom: "משעה",
+  timeTo: "עד שעה",
+  reason: "סיבה",
+};
+const blockErrorList = blockFieldOrder.filter((f) => blockErrors[f]);
+const bErr = (f: BlockField) => (blockErrors[f] ? `block-${f}-error` : undefined);
+const weekErrorDays = Object.keys(weekErrors).map(Number);
 ---
 
 <AdminLayout title="זמינות" tab="availability">
   <h1>זמינות</h1>
-  <div class="msg" role="note">
-    <span class="msg__icon" aria-hidden="true">i</span>
-    <div class="msg__body">
-      <p>ניהול הזמינות עוד בבנייה (F7).</p>
+  <p class="muted intro">
+    לקוחות יכולים לקבוע תור רק בשעות האלה. שינוי כאן לא מבטל תורים שכבר נקבעו.
+  </p>
+
+  {
+    pageError && (
+      <div class="msg msg--error" role="alert" tabindex="-1" autofocus>
+        <span class="msg__icon" aria-hidden="true">!</span>
+        <div class="msg__body">
+          <p class="msg__title">{pageError}</p>
+        </div>
+      </div>
+    )
+  }
+
+  <!-- ===================== שעות קבועות ===================== -->
+  <section aria-labelledby="week-title" id="week" class="section">
+    <h2 id="week-title" class="section__title">שעות קבועות</h2>
+    <p class="muted">כמה טווחים ביום מתאימים להפסקת צהריים. יום בלי שעות = סגור.</p>
+
+    {
+      savedWeek && (
+        <div class="msg msg--success" role="status">
+          <span class="msg__icon" aria-hidden="true">✓</span>
+          <div class="msg__body">
+            <p>נשמר. השעות החדשות כבר באתר.</p>
+          </div>
+        </div>
+      )
+    }
+    {
+      weekErrorDays.length > 0 && (
+        <div class="msg msg--error" role="alert" tabindex="-1" autofocus>
+          <span class="msg__icon" aria-hidden="true">!</span>
+          <div class="msg__body">
+            <p class="msg__title">לא נשמר. צריך לתקן:</p>
+            <ul>
+              {weekErrorDays.map((wd) => (
+                <li>
+                  <a href={`#day-${wd}`}>יום {WEEKDAY_NAMES[wd]}</a>: {weekErrors[wd]!.join(" ")}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )
+    }
+
+    <form method="post" action="/admin/availability" novalidate class="week">
+      <!-- Enter בשדה = שמירה (ולא "הסר" – הכפתור הראשון בטופס הוא ברירת המחדל) -->
+      <button type="submit" name="op" value="save" class="visually-hidden" tabindex="-1">שמור שעות</button>
+      <div class="days">
+        {
+          weekRows.map((day, wd) => {
+            const errs = weekErrors[wd];
+            const errId = errs ? `day-${wd}-errors` : undefined;
+            return (
+              <fieldset class="card day" id={`day-${wd}`}>
+                <legend class="day__name">{WEEKDAY_NAMES[wd]}</legend>
+                <label class="check" for={`d${wd}-closed`}>
+                  <input type="checkbox" id={`d${wd}-closed`} name={`d${wd}-closed`} checked={day.closed} />
+                  <span>יום חופש</span>
+                </label>
+                <input type="hidden" name={`d${wd}-count`} value={day.ranges.length} />
+                <ol class="ranges" role="list">
+                  {day.ranges.map((r, i) => (
+                    <li class="range">
+                      <div class="field range__field">
+                        <label class="field__label" for={`d${wd}-start-${i}`}>
+                          מ-<span class="visually-hidden"> (טווח {i + 1}, יום {WEEKDAY_NAMES[wd]})</span>
+                        </label>
+                        <input
+                          class="input input--time"
+                          type="time"
+                          step="300"
+                          id={`d${wd}-start-${i}`}
+                          name={`d${wd}-start-${i}`}
+                          value={r.start}
+                          aria-invalid={errs ? "true" : undefined}
+                          aria-describedby={errId}
+                        />
+                      </div>
+                      <div class="field range__field">
+                        <label class="field__label" for={`d${wd}-end-${i}`}>
+                          עד<span class="visually-hidden"> (טווח {i + 1}, יום {WEEKDAY_NAMES[wd]})</span>
+                        </label>
+                        <input
+                          class="input input--time"
+                          type="time"
+                          step="300"
+                          id={`d${wd}-end-${i}`}
+                          name={`d${wd}-end-${i}`}
+                          value={r.end}
+                          aria-invalid={errs ? "true" : undefined}
+                          aria-describedby={errId}
+                        />
+                      </div>
+                      <button class="link-action range__remove" type="submit" name="op" value={`remove:${wd}:${i}`} formaction={`/admin/availability#day-${wd}`}>
+                        הסר<span class="visually-hidden"> טווח {i + 1} ביום {WEEKDAY_NAMES[wd]}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                {errs && (
+                  <div class="field__errors" id={errId}>
+                    {errs.map((e) => (
+                      <p class="field__error">{e}</p>
+                    ))}
+                  </div>
+                )}
+                {day.ranges.length < MAX_RANGES_PER_DAY && (
+                  <button class="btn btn--ghost btn--sm" type="submit" name="op" value={`add:${wd}`} formaction={`/admin/availability#day-${wd}`}>
+                    + הוסף טווח<span class="visually-hidden"> ביום {WEEKDAY_NAMES[wd]}</span>
+                  </button>
+                )}
+              </fieldset>
+            );
+          })
+        }
+      </div>
+
+      {
+          weekConflicts.length > 0 && (
+            <div class="msg msg--error" role="alert" tabindex="-1" autofocus>
+              <span class="msg__icon" aria-hidden="true">!</span>
+              <div class="msg__body">
+                <p class="msg__title">
+                  {weekConflicts.length === 1 ? "יש תור אחד" : `יש ${weekConflicts.length} תורים`} מחוץ לשעות החדשות:
+                </p>
+                <ul>
+                  {weekConflicts.map((c) => (
+                    <li>
+                      <bdi>{apptLine(c.appointment)}</bdi>
+                      {c.reason === "blocked" ? " (בחסימה)" : ""}
+                    </li>
+                  ))}
+                </ul>
+                <p>התורים לא יבוטלו. אם צריך – תתקשר ללקוח.</p>
+              </div>
+            </div>
+          )
+        }
+      <div class="sticky-actions">
+        {
+          weekConflicts.length > 0 ? (
+            <button class="btn btn--block" type="submit" name="op" value="save-confirm" data-busy="שומר…">
+              שמור בכל זאת
+            </button>
+          ) : (
+            <button class="btn btn--block" type="submit" name="op" value="save" data-busy="שומר…">
+              שמור שעות
+            </button>
+          )
+        }
+      </div>
+    </form>
+  </section>
+
+  <!-- ===================== חסימות חד-פעמיות ===================== -->
+  <section aria-labelledby="blocks-title" id="blocks" class="section">
+    <h2 id="blocks-title" class="section__title">חסימות חד-פעמיות</h2>
+    <p class="muted">חופש, אירוע או סידור – יום שלם, כמה ימים, או כמה שעות.</p>
+
+    {
+      (savedBlock || deletedBlock) && (
+        <div class="msg msg--success" role="status">
+          <span class="msg__icon" aria-hidden="true">✓</span>
+          <div class="msg__body">
+            <p>{savedBlock ? "החסימה נוספה. השעות האלה כבר לא פנויות באתר." : "החסימה נמחקה."}</p>
+          </div>
+        </div>
+      )
+    }
+
+    {
+      blocks.length > 0 ? (
+        <ul class="blocks" role="list">
+          {blocks.map((b) => {
+            const desc = describeBlock(b, formatShortDate);
+            return (
+              <li class="card block">
+                <div class="block__text">
+                  <p class="block__when">
+                    <bdi>{desc}</bdi>
+                  </p>
+                  {b.reason && <p class="block__reason">{b.reason}</p>}
+                </div>
+                <form method="post" action="/admin/availability">
+                  <input type="hidden" name="op" value="block-delete" />
+                  <input type="hidden" name="id" value={b.id} />
+                  <button class="btn btn--danger btn--sm" type="submit">
+                    מחק<span class="visually-hidden"> חסימה: {desc}</span>
+                  </button>
+                </form>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p class="muted">אין חסימות קרובות.</p>
+      )
+    }
+
+    <div class="card new-block">
+      <details open={blockFormOpen}>
+        <summary class="btn btn--ghost btn--sm">+ הוספת חסימה</summary>
+        <form method="post" action="/admin/availability" novalidate class="block-form">
+          {
+            blockErrorList.length > 0 && (
+              <div class="msg msg--error" role="alert" tabindex="-1" autofocus>
+                <span class="msg__icon" aria-hidden="true">!</span>
+                <div class="msg__body">
+                  <p class="msg__title">לא נשמר. צריך לתקן:</p>
+                  <ul>
+                    {blockErrorList.map((f) => (
+                      <li>
+                        <a href={`#block-${f}`}>
+                          {blockLabels[f]}: {blockErrors[f]}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )
+          }
+          <div class="grid2">
+            <div class="field">
+              <label class="field__label" for="block-dateFrom">תאריך</label>
+              <input class="input input--time" type="date" id="block-dateFrom" name="dateFrom" min={today} value={blockValues.dateFrom}
+                aria-invalid={blockErrors.dateFrom ? "true" : undefined} aria-describedby={bErr("dateFrom")} />
+              {blockErrors.dateFrom && <p class="field__error" id="block-dateFrom-error">{blockErrors.dateFrom}</p>}
+            </div>
+            <div class="field">
+              <label class="field__label" for="block-dateTo">עד תאריך (לא חובה)</label>
+              <input class="input input--time" type="date" id="block-dateTo" name="dateTo" min={today} value={blockValues.dateTo}
+                aria-invalid={blockErrors.dateTo ? "true" : undefined} aria-describedby={["block-dateTo-hint", bErr("dateTo")].filter(Boolean).join(" ")} />
+              <p class="field__hint" id="block-dateTo-hint">לכמה ימים ברצף, עם "כל היום".</p>
+              {blockErrors.dateTo && <p class="field__error" id="block-dateTo-error">{blockErrors.dateTo}</p>}
+            </div>
+          </div>
+          <div class="field">
+            <label class="check" for="block-allDay">
+              <input type="checkbox" id="block-allDay" name="allDay" checked={blockValues.allDay} aria-describedby="block-allDay-hint" />
+              <span>כל היום</span>
+            </label>
+            <p class="field__hint" id="block-allDay-hint">כדי לחסום רק כמה שעות – הסר את הסימון ומלא שעות.</p>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label class="field__label" for="block-timeFrom">משעה</label>
+              <input class="input input--time" type="time" step="300" id="block-timeFrom" name="timeFrom" value={blockValues.timeFrom}
+                aria-invalid={blockErrors.timeFrom ? "true" : undefined} aria-describedby={bErr("timeFrom")} />
+              {blockErrors.timeFrom && <p class="field__error" id="block-timeFrom-error">{blockErrors.timeFrom}</p>}
+            </div>
+            <div class="field">
+              <label class="field__label" for="block-timeTo">עד שעה</label>
+              <input class="input input--time" type="time" step="300" id="block-timeTo" name="timeTo" value={blockValues.timeTo}
+                aria-invalid={blockErrors.timeTo ? "true" : undefined} aria-describedby={bErr("timeTo")} />
+              {blockErrors.timeTo && <p class="field__error" id="block-timeTo-error">{blockErrors.timeTo}</p>}
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="block-reason">סיבה (לא חובה, רק לך)</label>
+            <input class="input" type="text" id="block-reason" name="reason" maxlength="80" value={blockValues.reason}
+              aria-invalid={blockErrors.reason ? "true" : undefined} aria-describedby={bErr("reason")} />
+            {blockErrors.reason && <p class="field__error" id="block-reason-error">{blockErrors.reason}</p>}
+          </div>
+
+            {
+              blockConflicts.length > 0 && (
+                <div class="msg msg--error" role="alert" tabindex="-1" autofocus>
+                  <span class="msg__icon" aria-hidden="true">!</span>
+                  <div class="msg__body">
+                    <p class="msg__title">
+                      {blockConflicts.length === 1 ? "יש תור אחד" : `יש ${blockConflicts.length} תורים`} בזמן הזה:
+                    </p>
+                    <ul>
+                      {blockConflicts.map((c) => (
+                        <li>
+                          <bdi>{apptLine(c.appointment)}</bdi>
+                        </li>
+                      ))}
+                    </ul>
+                    <p>התורים לא יבוטלו. אם צריך – תתקשר ללקוח.</p>
+                  </div>
+                </div>
+              )
+            }
+          <div class="sticky-actions">
+            {
+              blockConflicts.length > 0 ? (
+                <button class="btn btn--block" type="submit" name="op" value="block-add-confirm" data-busy="שומר…">
+                  הוסף בכל זאת
+                </button>
+              ) : (
+                <button class="btn btn--block" type="submit" name="op" value="block-add" data-busy="שומר…">
+                  הוסף חסימה
+                </button>
+              )
+            }
+          </div>
+        </form>
+      </details>
     </div>
-  </div>
+  </section>
 </AdminLayout>
+
+<style>
+  .intro {
+    margin-bottom: var(--sp-8);
+  }
+  .section {
+    margin-bottom: var(--sp-12);
+    scroll-margin-top: calc(var(--header-h) + var(--sp-4));
+  }
+  .section__title {
+    font-size: 1.5rem;
+    font-weight: 800;
+    margin-bottom: var(--sp-2);
+  }
+  .msg ul {
+    margin: var(--sp-2) 0 0;
+    padding-inline-start: 1.25rem;
+  }
+  .days {
+    display: grid;
+    gap: var(--sp-4);
+    margin: var(--sp-5) 0;
+  }
+  @media (min-width: 64rem) {
+    .days {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .day {
+    max-width: none;
+    margin: 0;
+    padding: var(--sp-5);
+    min-width: 0;
+    scroll-margin-top: calc(var(--header-h) + var(--sp-4));
+  }
+  .day__name {
+    float: right; /* legend בתוך הכרטיס, לא על הגבול */
+    width: 100%;
+    padding: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.35rem;
+    line-height: 1.2;
+  }
+  .day__name + * {
+    clear: both;
+  }
+  .ranges {
+    list-style: none;
+    margin: var(--sp-2) 0 var(--sp-3);
+    padding: 0;
+    display: grid;
+    gap: var(--sp-2);
+  }
+  /* שני שדות זה לצד זה, ו"הסר" מתחת – כדי שיהיה מקום לשעה גם בתצוגת AM/PM */
+  .range {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 0 var(--sp-3);
+  }
+  .range__remove {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .range__field {
+    margin: 0;
+  }
+  .range__remove {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    font-size: var(--fs-small);
+    cursor: pointer;
+    min-height: 44px;
+  }
+  .input--time {
+    direction: ltr;
+    text-align: right;
+    min-width: 0;
+  }
+  /* במסך צר: מקום לשעה גם כשהטלפון מציג AM/PM. לחיצה על השדה עדיין פותחת את הבורר בטלפון. */
+  @media (max-width: 29.99rem) {
+    .range .input--time {
+      padding-inline: var(--sp-3);
+    }
+    .range .input--time::-webkit-calendar-picker-indicator {
+      display: none;
+    }
+  }
+  .field__errors {
+    margin-bottom: var(--sp-3);
+  }
+  .sticky-actions {
+    position: sticky;
+    bottom: calc(56px + env(safe-area-inset-bottom) + var(--sp-3));
+    z-index: 2;
+  }
+  @media (min-width: 48rem) {
+    .sticky-actions {
+      bottom: max(var(--sp-4), env(safe-area-inset-bottom));
+    }
+  }
+
+  .blocks {
+    list-style: none;
+    margin: var(--sp-5) 0 var(--sp-4);
+    padding: 0;
+    display: grid;
+    gap: var(--sp-3);
+  }
+  .block {
+    max-width: none;
+    padding: var(--sp-4) var(--sp-5);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-4);
+  }
+  .block form {
+    margin: 0;
+  }
+  .block__when {
+    margin: 0;
+    font-weight: 600;
+  }
+  .block__reason {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-small);
+  }
+  .new-block {
+    max-width: none;
+    padding: var(--sp-5);
+    margin-top: var(--sp-4);
+  }
+  .block-form {
+    padding-top: var(--sp-5);
+  }
+  .grid2 {
+    display: grid;
+    gap: 0 var(--sp-4);
+  }
+  @media (min-width: 36rem) {
+    .grid2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .grid2 .field {
+      align-content: start;
+    }
+  }
+  details > summary {
+    list-style: none;
+    width: fit-content;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+</style>
