@@ -1,0 +1,121 @@
+---
+/**
+ * אזור הניהול (design.md 5.4): כותרת אטומה "ניהול · קובי טולדנו" + "יציאה",
+ * ניווט תחתון קבוע במובייל (3 לשוניות, 56px), ובדסקטופ – לשוניות מעל התוכן.
+ * עמודים שמשתמשים בזה חייבים prerender = false (הגנת הסשן ב-src/middleware.ts).
+ */
+import BaseLayout from "./BaseLayout.astro";
+
+interface Props {
+  title: string;
+  /** הלשונית הפעילה. בלי – אין ניווט (טופס ההתחברות). */
+  tab?: "journal" | "availability" | "services";
+}
+const { title, tab } = Astro.props;
+const tabs = [
+  { id: "journal", href: "/admin", label: "יומן" },
+  { id: "availability", href: "/admin/availability", label: "זמינות" },
+  { id: "services", href: "/admin/services", label: "תספורות" },
+] as const;
+---
+
+<BaseLayout title={title} noindex header="admin" dock={false} adminLogout={Boolean(tab)}>
+  <div class:list={["page", tab ? "page--admin" : "page--form", { "has-tabs": tab }]}>
+    <div class="page__inner">
+      {
+        tab && (
+          <nav class="admin-tabs" aria-label="אזורי ניהול">
+            {tabs.map((t) => (
+              <a class="admin-tabs__link" href={t.href} aria-current={t.id === tab ? "page" : undefined}>
+                {t.label}
+              </a>
+            ))}
+          </nav>
+        )
+      }
+      <slot />
+    </div>
+  </div>
+</BaseLayout>
+
+<script is:inline>
+  // מצב "טוען" לכפתור השמירה (design.md 2.1): טקסט מתחלף + aria-busy, ומניעת לחיצה כפולה. בלי ספינר.
+  document.addEventListener("submit", function (e) {
+    var b = e.submitter;
+    if (!b) return;
+    if (b.getAttribute("aria-busy") === "true") {
+      e.preventDefault();
+      return;
+    }
+    b.setAttribute("aria-busy", "true");
+    if (b.dataset.busy) {
+      b.dataset.label = b.textContent;
+      b.textContent = b.dataset.busy;
+    }
+  });
+  // חזרה אחורה (bfcache) – מחזירים את הכפתורים למצב רגיל
+  window.addEventListener("pageshow", function () {
+    document.querySelectorAll('[aria-busy="true"]').forEach(function (b) {
+      b.removeAttribute("aria-busy");
+      if (b.dataset.label) b.textContent = b.dataset.label;
+    });
+  });
+</script>
+
+<style is:global>
+  /* ----- לשוניות הניהול ----- */
+  .admin-tabs {
+    display: flex;
+  }
+  .admin-tabs__link {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    min-height: 56px;
+    color: var(--cream);
+    font-weight: 600;
+    text-decoration: none;
+    border-top: 3px solid transparent;
+  }
+  .admin-tabs__link:hover {
+    background: var(--surface-2);
+  }
+  .admin-tabs__link[aria-current="page"] {
+    color: var(--ember);
+    border-top-color: var(--ember);
+  }
+  /* מובייל: ניווט תחתון קבוע */
+  @media (max-width: 47.99rem) {
+    .admin-tabs {
+      position: fixed;
+      inset-inline: 0;
+      bottom: 0;
+      z-index: 25;
+      padding-bottom: env(safe-area-inset-bottom);
+      background: var(--night);
+      border-top: 1px solid var(--line);
+    }
+    /* מקום לניווט הקבוע, כדי שלא יכסה את סוף הדף (כולל הפוטר) */
+    body:has(.page.has-tabs) {
+      padding-bottom: calc(56px + env(safe-area-inset-bottom));
+    }
+  }
+  /* מ-48rem: לשוניות מעל התוכן */
+  @media (min-width: 48rem) {
+    .admin-tabs {
+      gap: var(--sp-2);
+      margin-bottom: var(--sp-8);
+      border-bottom: 1px solid var(--line);
+    }
+    .admin-tabs__link {
+      flex: none;
+      min-height: var(--tap);
+      padding-inline: var(--sp-5);
+      border-top: 0;
+      border-bottom: 3px solid transparent;
+    }
+    .admin-tabs__link[aria-current="page"] {
+      border-bottom-color: var(--ember);
+    }
+  }
+</style>

@@ -1,7 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Stage from "../components/Stage.astro";
-import ServiceList from "../components/ServiceList.astro";
+import ServicesLive from "../components/ServicesLive.astro";
 import Gallery from "../components/Gallery.astro";
 import {
   business,
@@ -15,10 +15,8 @@ import {
   visitTitle,
   toInternational,
 } from "../config/business";
-import { activeServices } from "../data/services";
 import { images } from "../config/images";
 
-const list = activeServices();
 const contact = contactLinks();
 
 // נתוני Schema לעסק מקומי (SEO). טלפון נכנס רק כשיש מספר.
@@ -71,7 +69,13 @@ const schema = {
         <h2 id="services-title" class="block__title">מה עושים<br />בכיסא.</h2>
         <p class="muted">בוחרים סוג תור, ורואים מיד את השעות הפנויות.</p>
       </div>
-      <ServiceList services={list} />
+      <!-- נטען מהמסד אחרי שהדף מוצג (server island), כדי ששינוי באדמין יופיע מיד -->
+      <ServicesLive server:defer>
+        <div class="svc-loading" slot="fallback">
+          <p class="muted">טוען את סוגי התספורת…</p>
+          <a class="link-action" href="/book">לקביעת תור <span aria-hidden="true">←</span></a>
+        </div>
+      </ServicesLive>
     </div>
   </section>
 
@@ -255,6 +259,13 @@ const schema = {
   .block__head p {
     margin: 0;
     max-width: 30ch;
+  }
+
+  /* מקום שמור לרשימת השירותים עד שהיא נטענת (מצמצם קפיצת תוכן) */
+  .svc-loading {
+    min-height: 20rem;
+    border-top: 1px solid var(--line);
+    padding-top: var(--sp-6);
   }
 
   /* ----- ביקור ----- */

@@ -1,0 +1,108 @@
+---
+/**
+ * התחברות הספר (design.md 5.4: "דף טופס עם שדה אחד או שניים, בלי תמונה").
+ * עובד בלי JavaScript: POST לאותו עמוד, ובהצלחה הפניה (303) לאזור הניהול.
+ */
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { clientIp, login, retryMinutes, safeNext, sessionCookie } from "../../lib/admin/auth";
+import { adminAuthConfig } from "../../lib/admin/runtime";
+import { getDb } from "../../lib/db";
+
+export const prerender = false;
+
+const next = safeNext(Astro.url.searchParams.get("next"));
+
+// כבר מחובר – ישר פנימה
+if (Astro.locals.admin && Astro.request.method === "GET") {
+  return Astro.redirect(next, 303);
+}
+
+let error: string | null = null;
+const loggedOut = Astro.url.searchParams.has("out");
+
+if (Astro.request.method === "POST") {
+  let password = "";
+  try {
+    const form = await Astro.request.formData();
+    const v = form.get("password");
+    password = typeof v === "string" ? v : "";
+  } catch {
+    password = "";
+  }
+  const config = adminAuthConfig();
+  const result = await login(getDb(), config, password, clientIp(Astro.request));
+  if (result.ok) {
+    return new Response(null, {
+      status: 303,
+      headers: { Location: next, "Set-Cookie": sessionCookie(result.token) },
+    });
+  }
+  if (result.reason === "rate_limited") {
+    Astro.response.status = 429;
+    Astro.response.headers.set("Retry-After", String(result.retryAfterSec));
+    error = `יותר מדי ניסיונות כניסה. נסה שוב בעוד ${retryMinutes(result.retryAfterSec)} דקות.`;
+  } else if (result.reason === "not_configured") {
+    Astro.response.status = 503;
+    error = "הכניסה לניהול עוד לא הוגדרה בשרת. פנה למפתח.";
+  } else {
+    Astro.response.status = 401;
+    error = "הסיסמה שגויה. נסה שוב.";
+  }
+}
+---
+
+<AdminLayout title="כניסה לניהול">
+  <h1>כניסה לניהול</h1>
+  {
+    loggedOut && !error && (
+      <div class="msg msg--success" role="status">
+        <span class="msg__icon" aria-hidden="true">✓</span>
+        <div class="msg__body">
+          <p>יצאת מהניהול.</p>
+        </div>
+      </div>
+    )
+  }
+  {
+    error && (
+      <div class="msg msg--error" role="alert" id="login-error" tabindex="-1" autofocus>
+        <span class="msg__icon" aria-hidden="true">!</span>
+        <div class="msg__body">
+          <p class="msg__title">{error}</p>
+        </div>
+      </div>
+    )
+  }
+  <form method="post" novalidate>
+    <!-- שם משתמש קבוע ומוסתר, כדי שמנהל הסיסמאות של הטלפון ישמור את הסיסמה נכון -->
+    <input type="text" name="username" value="admin" autocomplete="username" hidden />
+    <div class="field">
+      <label class="field__label" for="password">סיסמה</label>
+      <input
+        class="input input--ltr"
+        id="password"
+        name="password"
+        type="password"
+        autocomplete="current-password"
+        required
+        aria-required="true"
+        aria-invalid={error && error.startsWith("הסיסמה") ? "true" : undefined}
+        aria-describedby={error ? "login-error" : undefined}
+        autofocus={!error}
+        maxlength="200"
+      />
+    </div>
+    <button class="btn btn--block" type="submit" data-busy="נכנס…">כניסה</button>
+  </form>
+  <a class="link-action" href="/">לדף הבית <span aria-hidden="true">←</span></a>
+</AdminLayout>
+
+<style>
+  form {
+    margin-bottom: var(--sp-6);
+  }
+  .input--ltr {
+    direction: ltr;
+    text-align: right;
+  }
+</style>

@@ -20,9 +20,18 @@ interface Props {
    * (שם יש כבר כפתור ראשי).
    */
   dock?: boolean;
+  /** אזור הניהול כשהספר מחובר: כפתור "יציאה" בכותרת. */
+  adminLogout?: boolean;
 }
 
-const { title, description = business.tagline, noindex = false, header = "solid", dock = true } = Astro.props;
+const {
+  title,
+  description = business.tagline,
+  noindex = false,
+  header = "solid",
+  dock = true,
+  adminLogout = false,
+} = Astro.props;
 const fullTitle = title ? `${title} | ${business.name}` : business.name;
 // עד שער 3 האתר לא נסרק (אין דומיין קבוע). PUBLIC_SITE_URL מוגדר רק בבניית production.
 const indexable = Boolean(import.meta.env.PUBLIC_SITE_URL) && !noindex;
@@ -51,7 +60,7 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
   </head>
   <body class:list={{ "has-dock": dock }}>
     <a class="skip-link" href="#main">דלג לתוכן</a>
-    <Header variant={header} />
+    <Header variant={header} adminLogout={adminLogout} />
     <main id="main" tabindex="-1">
       <slot />
     </main>

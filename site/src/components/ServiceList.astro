@@ -1,6 +1,6 @@
 ---
 /** רשימת שירותים בדף הבית (design.md 2.6). מחיר מוצג רק כשהוזן; null = אין שום אזכור של מחיר. */
-import type { Service } from "../data/services";
+import type { Service } from "../lib/services";
 
 interface Props {
   services: Service[];
@@ -13,7 +13,7 @@ const { services } = Astro.props;
     services.map((s) => (
       <li class="svc__item rise">
         <h3 class="svc__name">{s.name}</h3>
-        <span class="svc__desc">{s.description}</span>
+        {s.description && <span class="svc__desc">{s.description}</span>}
         <span class="svc__meta">
           <span class="svc__num">
             {s.durationMin}

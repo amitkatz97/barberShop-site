@@ -26,12 +26,15 @@ describe("דף הבית נבנה", () => {
     expect(html).toContain('href="/my"');
   });
 
-  it("ארבעת סוגי התספורת, בלי שום אזכור של מחיר", () => {
-    for (const name of ["תספורת מלאה", "רק שיער", "רק זקן", "תספורת ילד"]) {
-      expect(html).toContain(name);
-    }
+  it("סוגי התספורת נטענים מהמסד (server island), לא כטקסט קבוע; בלי שום אזכור של מחיר", () => {
+    expect(html).toContain("server-island");
+    expect(html).toContain("/_server-islands/ServicesLive");
+    // אין רשימה קבועה בבנייה – שינוי באדמין מופיע בלי בנייה מחדש (F8)
+    expect(html).not.toContain("svc__item");
     expect(html).not.toContain("₪");
     expect(html).not.toContain("מחיר:");
+    // בלי JavaScript / עד שהרשימה נטענת: קישור לקביעת תור
+    expect(html).toMatch(/class="svc-loading"[\s\S]*?href="\/book"/);
   });
 
   it("כתובת, טלפון זמני וכפתורי חיוג/וואטסאפ לא פעילים", () => {
@@ -69,6 +72,12 @@ describe("staging לא נסרק", () => {
   });
 });
 
+describe("אזור הניהול לא נבנה כקבצים סטטיים", () => {
+  it("אין שום קובץ תחת /admin בנכסים הסטטיים (כל עמוד עובר בשרת דרך בדיקת הסשן)", () => {
+    expect(existsSync(join(clientDir, "admin"))).toBe(false);
+  });
+});
+
 describe("מערכת העיצוב (docs/design.md)", () => {
   const html = readFileSync(findIndexHtml(), "utf-8");
   const book = readFileSync(join(clientDir, "book", "index.html"), "utf-8");
@@ -97,10 +106,6 @@ describe("מערכת העיצוב (docs/design.md)", () => {
     expect(html.match(/<section[^>]*class="stage"/g)?.length).toBe(2);
     expect(css).not.toMatch(/background-attachment:\s*fixed/);
     expect(css).not.toMatch(/100dvh/);
-  });
-
-  it("כל שירות מקשר להזמנה עם הסוג שנבחר", () => {
-    for (const id of [1, 2, 3, 4]) expect(html).toContain(`href="/book?service=${id}"`);
   });
 
   it("כפתור צף בדף הבית, ולא בעמוד ההזמנה", () => {

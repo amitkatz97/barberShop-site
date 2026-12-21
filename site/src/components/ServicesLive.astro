@@ -1,0 +1,30 @@
+---
+/**
+ * סוגי התספורת בדף הבית, ישר מהמסד (F8: "שינוי מופיע באתר מיד אחרי השמירה"; F1: "נטענים מהנתונים שהאדמין מנהל").
+ * נטען כ-server island (server:defer): דף הבית נשאר סטטי ומהיר, ורק הרשימה הזו מגיעה מהשרת בבקשה נפרדת, בלי מטמון.
+ */
+import ServiceList from "./ServiceList.astro";
+import { getDb } from "../lib/db";
+import { listActiveServices, type Service } from "../lib/services";
+
+Astro.response.headers.set("Cache-Control", "no-store");
+
+let services: Service[] | null = null;
+try {
+  services = await listActiveServices(getDb());
+} catch (err) {
+  console.error("services island: failed to load services", err);
+}
+---
+
+{
+  services && services.length > 0 ? (
+    <ServiceList services={services} />
+  ) : (
+    <p class="muted">
+      <a class="link-action" href="/book">
+        לקביעת תור <span aria-hidden="true">←</span>
+      </a>
+    </p>
+  )
+}
