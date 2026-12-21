@@ -6,7 +6,7 @@ import Gallery from "../components/Gallery.astro";
 import {
   business,
   fullAddress,
-  mapsUrl,
+  navigationLinks,
   contactLinks,
   hoursPlaceholder,
   heroText,
@@ -18,6 +18,9 @@ import {
 import { images } from "../config/images";
 
 const contact = contactLinks();
+const nav = navigationLinks();
+/** קרדיט חובה לאריחי OpenStreetMap (ODbL). */
+const osmCopyright = "https://www.openstreetmap.org/copyright";
 
 // נתוני Schema לעסק מקומי (SEO). טלפון נכנס רק כשיש מספר.
 const schema = {
@@ -30,6 +33,8 @@ const schema = {
     addressLocality: business.address.city,
     addressCountry: business.address.country,
   },
+  geo: { "@type": "GeoCoordinates", latitude: business.geo.lat, longitude: business.geo.lng },
+  hasMap: nav.googleMaps,
   ...(business.phone ? { telephone: `+${toInternational(business.phone)}` } : {}),
   ...(Astro.site ? { url: Astro.site.href } : {}),
 };
@@ -128,15 +133,41 @@ const schema = {
             </dd>
           </div>
         </dl>
-        <a class="visit__map" href={mapsUrl} target="_blank" rel="noopener">
-          <img src={images.map.src} alt={images.map.alt} width={images.map.width} height={images.map.height} loading="lazy" decoding="async" />
-          <span class="visually-hidden">{fullAddress} במפה (נפתח בחלון חדש)</span>
-        </a>
+        <!-- מפה קבועה (תמונה, בלי הטמעה ובלי עוגיות). לחיצה = ניווט ב-Google Maps -->
+        <figure class="visit__map">
+          <a href={nav.googleMaps} target="_blank" rel="noopener">
+            <picture>
+              <source srcset={images.map.avif} type="image/avif" />
+              <img src={images.map.src} alt={images.map.alt} width={images.map.width} height={images.map.height} loading="lazy" decoding="async" />
+            </picture>
+            <span class="visually-hidden"> – ניווט ב-Google Maps (נפתח באפליקציה או בחלון חדש)</span>
+          </a>
+          <figcaption class="visit__credit">
+            <a href={osmCopyright} target="_blank" rel="noopener" dir="ltr" lang="en">© OpenStreetMap contributors<span lang="he" dir="rtl" class="visually-hidden"> (נפתח בחלון חדש)</span>
+            </a>
+          </figcaption>
+        </figure>
+        <ul class="visit__nav" role="list" aria-label="ניווט למספרה">
+          <li>
+            <a class="btn btn--ghost btn--sm" href={nav.googleMaps} target="_blank" rel="noopener">
+              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20">
+                <path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                <circle cx="12" cy="9" r="2.5" fill="currentColor" />
+              </svg>
+              ניווט ב-Google Maps<span class="visually-hidden"> (נפתח באפליקציה או בחלון חדש)</span>
+            </a>
+          </li>
+          <li>
+            <a class="btn btn--ghost btn--sm" href={nav.waze} target="_blank" rel="noopener">
+              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20">
+                <path d="M21 3 3 10.5l7.5 3L13.5 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+              </svg>
+              ניווט ב-Waze<span class="visually-hidden"> (נפתח באפליקציה או בחלון חדש)</span>
+            </a>
+          </li>
+        </ul>
         <div class="actions">
           <a class="btn" href="/book">קבע תור</a>
-          <a class="btn btn--ghost" href={mapsUrl} target="_blank" rel="noopener">
-            פתח במפות<span class="visually-hidden"> (נפתח בחלון חדש)</span>
-          </a>
         </div>
       </article>
     </div>
@@ -291,8 +322,10 @@ const schema = {
     margin-top: var(--sp-2);
   }
   .visit__map {
+    margin: var(--sp-6) 0 0;
+  }
+  .visit__map > a {
     display: block;
-    margin-top: var(--sp-6);
     border-radius: var(--r-field);
   }
   .visit__map img {
@@ -301,6 +334,34 @@ const schema = {
     object-fit: cover;
     border-radius: var(--r-field);
     border: 1px solid var(--line);
+  }
+  .visit__credit {
+    margin-top: var(--sp-1);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--muted);
+    text-align: end;
+  }
+  .visit__credit a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px; /* WCAG 2.5.8: יעד קטן בשורת קרדיט */
+    color: var(--muted);
+    text-underline-offset: 0.2em;
+  }
+  .visit__credit a:hover {
+    color: var(--cream);
+  }
+  .visit__nav {
+    list-style: none;
+    margin: var(--sp-4) 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  .visit__nav .icon {
+    flex: none;
   }
   .visit .actions {
     margin-top: var(--sp-6);
