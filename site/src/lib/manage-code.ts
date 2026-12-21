@@ -28,6 +28,24 @@ export function generateManageCode(): string {
   return bytesToBase64Url(crypto.getRandomValues(new Uint8Array(MANAGE_CODE_BYTES)));
 }
 
+/* ---------------- מפתח טופס (שליחה כפולה) ---------------- */
+
+/**
+ * מפתח חד-פעמי לטופס שלב 3 (שדה נסתר "fk"): 128 ביט אקראיים, נוצר בשרת בכל הצגה של הטופס.
+ * הקוד האישי של התור נגזר ממנו (codeFromFormKey), כך ששליחה חוזרת של אותו טופס מגיעה לאותו תור
+ * בלי לשמור שום דבר נוסף במסד. מי שמחזיק את המפתח יכול לחשב את הקוד – ולכן הוא סודי באותה מידה:
+ * הוא מופיע רק ב-HTML של הטופס בדפדפן שקיבל אותו (no-store), ונשלח רק בגוף ה-POST.
+ */
+export function generateFormKey(): string {
+  return generateManageCode();
+}
+
+/** הקוד האישי שנגזר ממפתח הטופס: 16 הבייטים הראשונים של SHA-256, base64url (22 תווים). */
+export async function codeFromFormKey(formKey: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", enc.encode(`manage-code:v1:${formKey}`));
+  return bytesToBase64Url(new Uint8Array(d).slice(0, MANAGE_CODE_BYTES));
+}
+
 /** צורה תקינה של קוד (לפני כל גישה למסד). */
 export function isWellFormedManageCode(code: string | null | undefined): code is string {
   return typeof code === "string" && code.length === MANAGE_CODE_LENGTH && /^[A-Za-z0-9_-]+$/.test(code);

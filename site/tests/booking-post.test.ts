@@ -105,6 +105,31 @@ describe("POST /book – קביעת תור", () => {
     expect(n("SELECT COUNT(*) AS n FROM device_appointments")).toBe(2);
   });
 
+  it("שליחה חוזרת של אותו טופס (fk): 303 לאותו אישור, בלי תור נוסף ובלי SMS נוסף", async () => {
+    const { default: Page } = await import("../src/pages/book/index.astro");
+    const c = await AstroContainer.create();
+    const form = await (await c.renderToResponse(Page, { request: new Request(`${ORIGIN}/book?service=1&day=2026-12-22&time=10:15`) })).text();
+    const fk = /name="fk" value="([A-Za-z0-9_-]{22})"/.exec(form)?.[1];
+    expect(fk).toBeTruthy();
+    const first = await post({ ...valid, fk: fk! });
+    const second = await post({ ...valid, fk: fk! });
+    expect(first.res.status).toBe(303);
+    expect(second.res.status).toBe(303);
+    expect(second.res.headers.get("location")).toBe(first.res.headers.get("location"));
+    expect(n("SELECT COUNT(*) AS n FROM appointments")).toBe(1);
+    await vi.waitFor(() => expect(outbox()).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(outbox()).toHaveLength(1);
+    // טופס אחר (fk אחר) על אותה שעה – "כבר לא פנויה" כרגיל
+    expect((await post(valid)).res.status).toBe(409);
+  });
+
+  it("טופס שחוזר עם שגיאה שומר את אותו fk", async () => {
+    const fk = "A".repeat(22);
+    const { main } = await post({ ...valid, name: "", fk });
+    expect(main).toContain(`name="fk" value="${fk}"`);
+  });
+
   it("CSRF: בלי Origin או ממקור אחר – 403, לא נשמר כלום", async () => {
     for (const headers of [{}, { Origin: "https://evil.example" }] as Record<string, string>[]) {
       const { res } = await post(valid, headers);

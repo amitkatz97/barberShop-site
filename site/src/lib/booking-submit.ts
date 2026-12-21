@@ -20,10 +20,17 @@ import {
   type BookingError,
   type DayOption,
 } from "./booking";
-import { formatLocalTime, isLocalDate, localDateOf, parseTime, toIsoUtc, WEEKDAY_NAMES, weekdayOf, zonedToUtc } from "./time";
+import { formatLocalTime, formatMinutes, isLocalDate, localDateOf, parseTime, toIsoUtc, WEEKDAY_NAMES, weekdayOf, zonedToUtc } from "./time";
 import { normalizeIsraeliMobile, PHONE_ERRORS } from "./phone";
 import { normalizeName } from "./customer-name";
-import { generateManageCode, hashDeviceToken, hashManageCode } from "./manage-code";
+import {
+  codeFromFormKey,
+  generateFormKey,
+  generateManageCode,
+  hashDeviceToken,
+  hashManageCode,
+  isWellFormedManageCode,
+} from "./manage-code";
 import { hitRateLimit, type RateLimitRule } from "./rate-limit";
 import { retryInText } from "./admin/auth";
 import { business } from "../config/business";
@@ -48,6 +55,10 @@ export interface DetailsForm {
   /** כפי שהוזנו (להצגה חוזרת בטופס) */
   name: string;
   phone: string;
+  /** מפתח הטופס (שדה נסתר fk), אם בצורה תקינה */
+  formKey: string | null;
+  /** נשלחה שעה, אבל לא תקינה (למשל 25:00) */
+  timeInvalid: boolean;
 }
 
 function str(form: FormData, key: string, max: number): string {
@@ -64,12 +75,17 @@ export function parseDetailsForm(form: FormData): DetailsForm {
   const slot = str(form, "slot", 20).trim();
   const m = /^(\d{4}-\d{2}-\d{2})\|(\d{2}:\d{2})$/.exec(slot);
   if (m) [day, time] = [m[1]!, m[2]!];
+  // כמו ב-GET: רק HH:MM אמיתי (00:00–23:59), מנורמל
+  const mins = /^\d{2}:\d{2}$/.test(time) ? parseTime(time) : null;
+  const fk = str(form, "fk", 40).trim();
   return {
     serviceId,
     day: isLocalDate(day) ? day : null,
-    time: /^\d{2}:\d{2}$/.test(time) ? time : null,
+    time: mins === null ? null : formatMinutes(mins),
     name: str(form, "name", 200),
     phone: str(form, "phone", 60),
+    formKey: isWellFormedManageCode(fk) ? fk : null,
+    timeInvalid: time !== "" && mins === null,
   };
 }
 
@@ -234,6 +250,8 @@ export interface DetailsState {
   alternatives: AltSlot[];
   /** היום שביקשו (לקישור "לכל השעות") */
   requestedDay: string | null;
+  /** מפתח הטופס (שדה נסתר fk) – אותו מפתח נשמר כשהטופס חוזר עם שגיאה */
+  formKey: string;
 }
 
 export type SubmitOutcome =
@@ -245,6 +263,8 @@ export type SubmitOutcome =
       code: string;
       start: Date;
       phone: string;
+      /** שליחה חוזרת של טופס שכבר קבע את התור: אין תור חדש ואין SMS נוסף */
+      duplicate?: boolean;
     };
 
 export interface SubmitContext {
@@ -256,7 +276,11 @@ export interface SubmitContext {
   deviceToken: string | null;
 }
 
-function slotAlertText(reason: BookingError | "conflict", requested: { day: string | null; time: string | null }): string {
+function slotAlertText(
+  reason: BookingError | "conflict",
+  requested: { day: string | null; time: string | null; timeInvalid?: boolean },
+): string {
+  if (requested.timeInvalid) return "השעה שבחרת לא תקינה, והתור לא נקבע.";
   if (!requested.time) return "לא נבחרה שעה, והתור לא נקבע.";
   if (reason === "conflict" || reason === "not_available") {
     const when = requested.day && requested.time ? `השעה ${requested.time} ב${spokenDate(requested.day)}` : "השעה שבחרת";
@@ -265,6 +289,36 @@ function slotAlertText(reason: BookingError | "conflict", requested: { day: stri
       : `${when} כבר לא פנויה, והתור לא נקבע.`;
   }
   return ERROR_MESSAGES[reason];
+}
+
+/**
+ * שליחה חוזרת של אותו טופס (לחיצה כפולה בלי JS, "אחורה" ושליחה שוב, רענון של ה-POST):
+ * הקוד שנגזר ממפתח הטופס כבר שייך לתור – ואותו תור (אותה תספורת, אותו יום ושעה, אותו טלפון).
+ * מחזיר את הקוד, כדי להפנות לאותו מסך אישור. לא חושף כלום למי שאין לו את המפתח:
+ * הקוד מחושב מהמפתח שהשולח עצמו שלח, והמסד רק מאשר שהתור שלו קיים.
+ */
+async function findDuplicate(
+  db: D1Database,
+  formKey: string,
+  serviceId: number,
+  phone: string,
+  day: string,
+  time: string,
+): Promise<{ match: true; code: string; id: number; start: Date } | { match: false; taken: boolean }> {
+  const code = await codeFromFormKey(formKey);
+  const row = await db
+    .prepare("SELECT id, service_id, customer_phone, starts_at, status FROM appointments WHERE manage_code_hash = ?1")
+    .bind(await hashManageCode(code))
+    .first<{ id: number; service_id: number | null; customer_phone: string; starts_at: string; status: string }>();
+  if (!row) return { match: false, taken: false };
+  const start = new Date(row.starts_at);
+  const same =
+    row.status === "booked" &&
+    row.service_id === serviceId &&
+    row.customer_phone === phone &&
+    localDateOf(start) === day &&
+    formatLocalTime(start) === time;
+  return same ? { match: true, code, id: row.id, start } : { match: false, taken: true };
 }
 
 function inputFor(data: BookingData, service: Service, now: Date): AvailabilityInput {
@@ -296,6 +350,7 @@ export async function submitBooking(ctx: SubmitContext, form: DetailsForm): Prom
     alert: null,
     alternatives: [],
     requestedDay: form.day,
+    formKey: form.formKey ?? generateFormKey(),
     ...patch,
   });
 
@@ -321,6 +376,15 @@ export async function submitBooking(ctx: SubmitContext, form: DetailsForm): Prom
   const phoneR = normalizeIsraeliMobile(form.phone);
   if (!phoneR.ok) errors.phone = PHONE_ERRORS[phoneR.error];
 
+  // 4. אותו טופס כבר קבע את התור הזה → אותו מסך אישור (לפני בדיקת השעה, שכבר תפוסה – על ידי התור שלו)
+  const canDedupe = form.formKey && phoneR.ok && form.day && form.time;
+  let keyTaken = false;
+  if (canDedupe) {
+    const dup = await findDuplicate(db, form.formKey!, service.id, phoneR.e164, form.day!, form.time!);
+    if (dup.match) return { kind: "booked", appointmentId: dup.id, code: dup.code, start: dup.start, phone: phoneR.e164, duplicate: true };
+    keyTaken = dup.taken;
+  }
+
   const reqMin = form.time ? parseTime(form.time) : null;
   const requestedStart = form.day && reqMin !== null ? zonedToUtc(form.day, reqMin) : null;
 
@@ -337,8 +401,8 @@ export async function submitBooking(ctx: SubmitContext, form: DetailsForm): Prom
   }
   if (!nameR.ok || !phoneR.ok) return { kind: "form", status: 422, state: base({ errors }) };
 
-  // 4. שמירה אטומית
-  const code = generateManageCode();
+  // 5. שמירה אטומית. הקוד נגזר ממפתח הטופס; בלי מפתח (או מפתח שכבר שימש לתור אחר) – קוד אקראי.
+  const code = form.formKey && !keyTaken ? await codeFromFormKey(form.formKey) : generateManageCode();
   const start = new Date(resolved.slot.start);
   const result = await insertAppointment(db, {
     service,
@@ -352,7 +416,13 @@ export async function submitBooking(ctx: SubmitContext, form: DetailsForm): Prom
   });
   if (result.ok) return { kind: "booked", appointmentId: result.id, code, start, phone: phoneR.e164 };
 
-  // 5. הפסדנו במרוץ: שעות חלופיות לפי המצב העדכני
+  // שתי שליחות מקבילות של אותו טופס: השנייה "הפסידה" לראשונה – שהיא אותו תור
+  if (canDedupe && !keyTaken) {
+    const dup = await findDuplicate(db, form.formKey!, service.id, phoneR.e164, form.day!, form.time!);
+    if (dup.match) return { kind: "booked", appointmentId: dup.id, code: dup.code, start: dup.start, phone: phoneR.e164, duplicate: true };
+  }
+
+  // 6. הפסדנו במרוץ: שעות חלופיות לפי המצב העדכני
   const fresh = await loadBookingData(db, now, true);
   input = inputFor(fresh, service, now);
   all = availableDays(input);
