@@ -120,6 +120,8 @@ export interface ManagedAppointment {
   starts_at: string;
   ends_at: string;
   status: string;
+  /** עולה בכל שינוי של התור (F10); SEQUENCE בקובץ היומן (F5) */
+  ics_sequence: number;
 }
 
 export type CodeLookup =
@@ -149,7 +151,7 @@ export async function findByManageCode(
   const row = isWellFormedManageCode(code)
     ? await db
         .prepare(
-          "SELECT id, service_name, duration_min, starts_at, ends_at, status FROM appointments WHERE manage_code_hash = ?1",
+          "SELECT id, service_name, duration_min, starts_at, ends_at, status, ics_sequence FROM appointments WHERE manage_code_hash = ?1",
         )
         .bind(await hashManageCode(code))
         .first<ManagedAppointment>()
