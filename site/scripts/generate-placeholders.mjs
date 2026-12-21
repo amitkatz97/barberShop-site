@@ -59,16 +59,8 @@ function svg({ w, h, from, to, angle = 135, body = "", label = "" }) {
 `;
 }
 
-const files = {
-  "map.svg": svg({
-    w: 800, h: 500, from: "#14110e", to: "#1d1813", angle: 0, label: "מקום שמור למפה",
-    body: `<g stroke="#ffffff" opacity="0.08" stroke-width="10" fill="none">
-        <path d="M0 140 C200 120 300 260 800 220"/><path d="M0 380 C260 330 520 420 800 360"/>
-        <path d="M260 0 C280 160 220 320 300 500"/><path d="M560 0 C520 200 600 300 540 500"/></g>
-      <g transform="translate(400 230)"><path d="M0 50 C-40 0 -44 -20 -44 -34 A44 44 0 0 1 44 -34 C44 -20 40 0 0 50 Z" fill="${ACCENT}"/>
-      <circle cx="0" cy="-34" r="15" fill="#14110e"/></g>`,
-  }),
-};
+// המפה כבר לא placeholder: תמונת OpenStreetMap אמיתית (scripts/make-static-map.mjs).
+const files = {};
 
 const galleryVariants = [
   { from: "#1b1d20", to: "#2c261c", angle: 45 },

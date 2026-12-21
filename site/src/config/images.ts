@@ -39,6 +39,15 @@ export const images = {
     { src: "/images/gallery-5.svg", alt: "עבודה מהמספרה (תמונה זמנית 5)", width: 800, height: 800 },
     { src: "/images/gallery-6.svg", alt: "עבודה מהמספרה (תמונה זמנית 6)", width: 800, height: 800 },
   ],
-  /** תמונת מפה קטנה בכרטיס הביקור: 8:5. */
-  map: { src: "/images/map.svg", alt: "", width: 800, height: 500 },
+  /**
+   * מפה קבועה בכרטיס הביקור: 8:5, ברזולוציה כפולה לרוחב הכרטיס. תמונה אמיתית מאריחי OpenStreetMap
+   * (קרדיט מוצג ליד המפה), עם נעץ בנקודה של business.geo. מייצרים מחדש: node scripts/make-static-map.mjs
+   */
+  map: {
+    src: "/images/map.webp",
+    avif: "/images/map.avif",
+    alt: "מפה: המספרה ברחוב הרב קוק 6, טבריה",
+    width: 1200,
+    height: 750,
+  },
 } satisfies Record<string, SiteImage | SiteImage[]>;

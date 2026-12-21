@@ -22,6 +22,11 @@ export interface BusinessConfig {
    * null = עוד אין לוגו: בכותרת מוצג שם העסק כטקסט.
    */
   logo: string | null;
+  /**
+   * מיקום הכניסה למספרה (מהבעלים, 21.12.2026). משמש ליעד הניווט, לנעץ במפה ול-Schema.
+   * ב-OpenStreetMap אין מספר בית ברחוב הרב קוק, ולכן עובדים לפי נקודה ולא לפי כתובת.
+   */
+  geo: { lat: number; lng: number };
   /** כתובת התפעול של הסוכנות לא נשמרת כאן; היא משתנה סביבה (ראו docs/deployment.md). */
 }
 
@@ -36,15 +41,35 @@ export const business: BusinessConfig = {
   },
   phone: null,
   logo: null,
+  geo: { lat: 32.77742, lng: 35.510745 }, // 32.777420, 35.510745
 };
 
 /** הכתובת המלאה לתצוגה. */
 export const fullAddress = `${business.address.street}, ${business.address.city}`;
 
-/** קישור לחיפוש הכתובת בגוגל מפות (קישור בלבד, בלי הטמעה ובלי עוגיות צד שלישי). */
-export const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-  `${business.address.street} ${business.address.city}`,
-)}`;
+export interface NavigationLinks {
+  /** ניווט ב-Google Maps אל הנקודה. */
+  googleMaps: string;
+  /** ניווט ב-Waze אל הנקודה. */
+  waze: string;
+}
+
+/** קואורדינטה עם 6 ספרות אחרי הנקודה (דיוק של כ-10 ס"מ), כמו שהבעלים מסר. */
+function coord(n: number): string {
+  return n.toFixed(6);
+}
+
+/**
+ * קישורי ניווט אוניברסליים (קישור בלבד – בלי הטמעה, בלי סקריפט ובלי עוגיות צד שלישי).
+ * בטלפון עם האפליקציה מותקנת הם נפתחים באפליקציה; בלעדיה – בדפדפן.
+ */
+export function navigationLinks(geo: { lat: number; lng: number } = business.geo): NavigationLinks {
+  const ll = `${coord(geo.lat)},${coord(geo.lng)}`;
+  return {
+    googleMaps: `https://www.google.com/maps/dir/?api=1&destination=${ll}`,
+    waze: `https://waze.com/ul?ll=${ll}&navigate=yes`,
+  };
+}
 
 /** ממיר טלפון ישראלי לפורמט בינלאומי בלי סימנים: "050-1234567" => "972501234567". */
 export function toInternational(phone: string): string {

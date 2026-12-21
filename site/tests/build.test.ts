@@ -61,8 +61,33 @@ describe("דף הבית נבנה", () => {
     }
   });
 
-  it("נתוני Schema לעסק מקומי", () => {
+  it("נתוני Schema לעסק מקומי, עם המיקום המדויק", () => {
     expect(html).toContain('"@type":"HairSalon"');
+    expect(html).toContain('"geo":{"@type":"GeoCoordinates","latitude":32.77742,"longitude":35.510745}');
+  });
+
+  it("כרטיס ביקור: ניווט ב-Google Maps וב-Waze, מפה קבועה עם קרדיט OSM, בלי הטמעה של גוגל", () => {
+    const gmaps = "https://www.google.com/maps/dir/?api=1&amp;destination=32.777420,35.510745";
+    const waze = "https://waze.com/ul?ll=32.777420,35.510745&amp;navigate=yes";
+    const links = [...html.matchAll(/<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
+    const gm = links.filter((m) => m[1] === gmaps);
+    const wz = links.filter((m) => m[1] === waze);
+    expect(gm.length).toBe(2); // התמונה + הכפתור
+    expect(wz.length).toBe(1);
+    for (const m of [...gm, ...wz]) {
+      expect(m[0]).toContain('target="_blank"');
+      expect(m[0]).toContain('rel="noopener"');
+      expect(m[2]).toContain("(נפתח באפליקציה או בחלון חדש)");
+    }
+    expect(wz[0]![2]).toContain("ניווט ב-Waze");
+    expect(gm.some((m) => m[2]!.includes("ניווט ב-Google Maps"))).toBe(true);
+    expect(html).toMatch(/<a[^>]*href="https:\/\/www\.openstreetmap\.org\/copyright"[^>]*dir="ltr"[^>]*>© OpenStreetMap contributors/);
+    expect(html).toContain('srcset="/images/map.avif"');
+    expect(html).toContain('alt="מפה: המספרה ברחוב הרב קוק 6, טבריה"');
+    // אין iframe, סקריפט או API של גוגל מפות, ואין יותר "פתח במפות" יחיד
+    expect(html).not.toMatch(/<iframe/i);
+    expect(html).not.toMatch(/maps\.googleapis\.com|google\.com\/maps\/embed|<script[^>]*google/i);
+    expect(html).not.toContain("פתח במפות");
   });
 });
 
