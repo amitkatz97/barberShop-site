@@ -1,4 +1,5 @@
 ---
+/** רשימת שירותים בדף הבית (design.md 2.6). מחיר מוצג רק כשהוזן; null = אין שום אזכור של מחיר. */
 import type { Service } from "../data/services";
 
 interface Props {
@@ -7,67 +8,98 @@ interface Props {
 const { services } = Astro.props;
 ---
 
-<ul class="services" role="list">
+<ul class="svc" role="list">
   {
     services.map((s) => (
-      <li class="service">
-        <div>
-          <h3 class="service__name">{s.name}</h3>
-          <p class="service__desc muted">{s.description}</p>
-        </div>
-        <div class="service__meta">
-          <span class="service__duration">{s.durationMin} דקות</span>
-          {s.price !== null && <span class="service__price">₪{s.price}</span>}
-        </div>
+      <li class="svc__item rise">
+        <h3 class="svc__name">{s.name}</h3>
+        <span class="svc__desc">{s.description}</span>
+        <span class="svc__meta">
+          <span class="svc__num">
+            {s.durationMin}
+            <small>דקות</small>
+          </span>
+          {s.price !== null && (
+            <span class="svc__num">
+              ₪{s.price}
+              <small>מחיר</small>
+            </span>
+          )}
+        </span>
+        <a class="link-action svc__link" href={`/book?service=${s.id}`}>
+          לקבוע {s.name}
+          <span aria-hidden="true">←</span>
+        </a>
       </li>
     ))
   }
 </ul>
 
 <style>
-  .services {
+  .svc {
     list-style: none;
     margin: 0;
     padding: 0;
+    border-top: 1px solid var(--line);
+  }
+  .svc__item {
     display: grid;
-    gap: 12px;
-  }
-  .service {
-    display: flex;
-    justify-content: space-between;
+    grid-template-columns: 1fr auto;
     align-items: center;
-    gap: 16px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 16px 18px;
+    gap: var(--sp-1) var(--sp-4);
+    padding-block: 1.4rem;
+    border-bottom: 1px solid var(--line);
   }
-  .service__name {
-    font-size: 1.15rem;
+  .svc__name {
+    font-size: var(--fs-h3);
+    font-weight: 700;
+    line-height: 1.1;
     margin: 0;
   }
-  .service__desc {
-    margin: 2px 0 0;
-    font-size: 0.95rem;
+  .svc__desc {
+    grid-column: 1;
+    color: var(--muted);
+    font-size: var(--fs-small);
   }
-  .service__meta {
+  .svc__meta {
+    grid-row: 1 / span 2;
+    grid-column: 2;
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    flex-shrink: 0;
-    gap: 2px;
+    gap: var(--sp-5);
   }
-  .service__duration {
-    color: var(--accent);
+  .svc__num {
+    text-align: center;
+    font-size: var(--fs-num);
     font-weight: 700;
-    white-space: nowrap;
+    line-height: 1;
+    color: var(--ember);
   }
-  .service__price {
-    font-weight: 700;
+  .svc__num small {
+    display: block;
+    font-size: var(--fs-label);
+    font-weight: 500;
+    line-height: 1.6;
+    color: var(--muted);
   }
-  @media (min-width: 768px) {
-    .services {
-      grid-template-columns: repeat(2, 1fr);
+  .svc__link {
+    grid-column: 1 / -1;
+    justify-self: start;
+    font-size: var(--fs-small);
+  }
+  @media (min-width: 48rem) {
+    .svc__item {
+      /* עמודות קבועות כדי שהמשכים יעמדו באותו קו בכל השורות */
+      grid-template-columns: 1fr 10rem 15rem;
+      padding-block: 1.75rem;
+    }
+    .svc__meta {
+      grid-column: 2;
+      justify-content: center;
+    }
+    .svc__link {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+      justify-self: end;
     }
   }
 </style>

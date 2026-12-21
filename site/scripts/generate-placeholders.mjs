@@ -1,4 +1,5 @@
-// מייצר תמונות זמניות (SVG מופשט עם אייקון מספריים) אל public/images.
+// מייצר תמונות זמניות (SVG מופשט עם אייקון מספריים) אל public/images: גלריה, מפה ו-favicon.
+// צילומי הפתיח והביקור (hero, visit) הם סטוק זמני ב-WebP/AVIF ולא נוצרים כאן (ראו docs/design.md, סעיף 6).
 // הרצה: npm run placeholders. הקבצים נכתבים מחדש, אז אל תריצו אחרי שהוחלפו בתמונות אמיתיות.
 import { writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -7,7 +8,8 @@ import { dirname, join } from "node:path";
 const outDir = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "images");
 mkdirSync(outDir, { recursive: true });
 
-const ACCENT = "#d4a24c";
+// צבע המותג (--ember ב-docs/design.md).
+const ACCENT = "#e8893a";
 
 const scissors = (x, y, s, color = ACCENT, opacity = 0.9) => `
   <g transform="translate(${x} ${y}) scale(${s})" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" opacity="${opacity}">
@@ -58,25 +60,13 @@ function svg({ w, h, from, to, angle = 135, body = "", label = "" }) {
 }
 
 const files = {
-  "hero.svg": svg({
-    w: 1200, h: 900, from: "#16181b", to: "#2a2620", angle: 120, label: "תמונה זמנית",
-    body: `${stripes(1200, 900, "#ffffff", 0.025)}
-      <circle cx="840" cy="420" r="260" fill="none" stroke="${ACCENT}" stroke-width="2" opacity="0.25"/>
-      <circle cx="840" cy="420" r="190" fill="none" stroke="${ACCENT}" stroke-width="1" opacity="0.18"/>
-      ${scissors(840, 420, 2.2)}${comb(330, 700, 1.6, ACCENT, 0.25)}`,
-  }),
-  "about.svg": svg({
-    w: 800, h: 1000, from: "#1d1a16", to: "#121315", angle: 70, label: "תמונה זמנית",
-    body: `<rect x="120" y="140" width="560" height="720" rx="280" fill="none" stroke="${ACCENT}" stroke-width="2" opacity="0.3"/>
-      ${scissors(400, 480, 2)}${comb(400, 760, 1.4, ACCENT, 0.35)}`,
-  }),
   "map.svg": svg({
-    w: 800, h: 500, from: "#17191c", to: "#1f2226", angle: 0, label: "מקום שמור למפה",
+    w: 800, h: 500, from: "#14110e", to: "#1d1813", angle: 0, label: "מקום שמור למפה",
     body: `<g stroke="#ffffff" opacity="0.08" stroke-width="10" fill="none">
         <path d="M0 140 C200 120 300 260 800 220"/><path d="M0 380 C260 330 520 420 800 360"/>
         <path d="M260 0 C280 160 220 320 300 500"/><path d="M560 0 C520 200 600 300 540 500"/></g>
       <g transform="translate(400 230)"><path d="M0 50 C-40 0 -44 -20 -44 -34 A44 44 0 0 1 44 -34 C44 -20 40 0 0 50 Z" fill="${ACCENT}"/>
-      <circle cx="0" cy="-34" r="15" fill="#17191c"/></g>`,
+      <circle cx="0" cy="-34" r="15" fill="#14110e"/></g>`,
   }),
 };
 
@@ -104,7 +94,7 @@ galleryVariants.forEach((v, i) => {
 });
 
 files["favicon.svg"] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#141517"/>
+  <rect width="64" height="64" rx="14" fill="#0f0d0b"/>
   ${scissors(32, 30, 0.34, ACCENT, 1)}
 </svg>
 `;

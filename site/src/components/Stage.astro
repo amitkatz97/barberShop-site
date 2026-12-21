@@ -1,0 +1,103 @@
+---
+/**
+ * "פרק" עם תמונה קבועה שהטקסט עולה מעליה (design.md, סעיף 4). בטוח לאייפון:
+ * התמונה היא אלמנט sticky בגובה 100lvh, והתוכן עולה מעליה עם margin שלילי.
+ * לא background-attachment: fixed, לא dvh, ולא overflow: hidden על אף הורה של .stage.
+ * בדף הבית בלבד, ובדיוק שני פרקים.
+ */
+import type { SiteImage } from "../config/images";
+
+interface Props {
+  id?: string;
+  label: string;
+  desktop: SiteImage;
+  mobile: SiteImage;
+  /** התמונה הראשונה בדף: נטענת מיד ובעדיפות גבוהה. השאר – lazy. */
+  priority?: boolean;
+}
+const { id, label, desktop, mobile, priority = false } = Astro.props;
+const mobileMedia = "(max-width: 47.99rem)";
+const mimeOf = (src: string) =>
+  ({ webp: "image/webp", avif: "image/avif", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" })[
+    src.split(".").pop()!.toLowerCase()
+  ];
+---
+
+<section class="stage" id={id} aria-label={label}>
+  <div class="stage__media">
+    <picture>
+      {mobile.avif && <source media={mobileMedia} srcset={mobile.avif} type="image/avif" width={mobile.width} height={mobile.height} />}
+      <source media={mobileMedia} srcset={mobile.src} type={mimeOf(mobile.src)} width={mobile.width} height={mobile.height} />
+      {desktop.avif && <source srcset={desktop.avif} type="image/avif" />}
+      <img
+        src={desktop.src}
+        alt={desktop.alt}
+        width={desktop.width}
+        height={desktop.height}
+        decoding="async"
+        {...priority ? { fetchpriority: "high" } : { loading: "lazy" }}
+      />
+    </picture>
+  </div>
+  <div class="stage__content">
+    <slot />
+  </div>
+</section>
+
+<style>
+  .stage {
+    position: relative;
+    view-timeline: --stage block;
+  }
+  .stage__media {
+    position: sticky;
+    top: 0;
+    height: var(--stage-h); /* 100lvh, fallback 100vh */
+    overflow: hidden;
+    z-index: 0;
+  }
+  .stage__media picture {
+    display: contents;
+  }
+  .stage__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .stage__media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--scrim-mobile);
+  }
+  @media (min-width: 48rem) {
+    .stage__media::after {
+      background: var(--scrim-desktop);
+    }
+  }
+  .stage__content {
+    position: relative;
+    z-index: 1;
+    margin-top: calc(var(--stage-h) * -1);
+  }
+
+  /* zoom איטי לאורך הפרק – רק עם תמיכה וללא בקשה לפחות תנועה */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .stage__media img {
+        animation: slow-zoom linear both;
+        animation-timeline: --stage;
+        animation-range: contain 0% contain 100%;
+      }
+      @keyframes slow-zoom {
+        from {
+          transform: scale(1.12);
+        }
+        to {
+          transform: scale(1);
+        }
+      }
+    }
+  }
+</style>

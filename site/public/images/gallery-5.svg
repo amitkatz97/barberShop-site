@@ -5,18 +5,18 @@
       <stop offset="1" stop-color="#2a241a"/>
     </linearGradient>
     <radialGradient id="glow" cx="70%" cy="30%" r="60%">
-      <stop offset="0" stop-color="#d4a24c" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#d4a24c" stop-opacity="0"/>
+      <stop offset="0" stop-color="#e8893a" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#e8893a" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="800" height="800" fill="url(#g)"/>
   <rect width="800" height="800" fill="url(#glow)"/>
-  <rect x="170" y="170" width="460" height="460" rx="40" fill="none" stroke="#d4a24c" stroke-width="2" opacity="0.22" transform="rotate(12 400 400)"/>
-  <g transform="translate(400 400) scale(1.9)" fill="none" stroke="#d4a24c" stroke-width="6" stroke-linecap="round" opacity="0.9">
+  <rect x="170" y="170" width="460" height="460" rx="40" fill="none" stroke="#e8893a" stroke-width="2" opacity="0.22" transform="rotate(12 400 400)"/>
+  <g transform="translate(400 400) scale(1.9)" fill="none" stroke="#e8893a" stroke-width="6" stroke-linecap="round" opacity="0.9">
     <circle cx="-26" cy="46" r="16"/>
     <circle cx="26" cy="46" r="16"/>
     <path d="M-16 33 L38 -64"/>
     <path d="M16 33 L-38 -64"/>
-    <circle cx="0" cy="4" r="3.5" fill="#d4a24c"/>
+    <circle cx="0" cy="4" r="3.5" fill="#e8893a"/>
   </g>
 </svg>

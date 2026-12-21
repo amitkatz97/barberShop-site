@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 // הבדיקה רצה אחרי `astro build` (npm test עושה את שניהם).
@@ -66,5 +66,73 @@ describe("staging לא נסרק", () => {
     for (const p of ["book", "book/done", "my", "accessibility", "privacy"]) {
       expect(existsSync(join(clientDir, p, "index.html")), p).toBe(true);
     }
+  });
+});
+
+describe("מערכת העיצוב (docs/design.md)", () => {
+  const html = readFileSync(findIndexHtml(), "utf-8");
+  const book = readFileSync(join(clientDir, "book", "index.html"), "utf-8");
+  const astroDir = join(clientDir, "_astro");
+  const css = readdirSync(astroDir)
+    .filter((f) => f.endsWith(".css"))
+    .map((f) => readFileSync(join(astroDir, f), "utf-8"))
+    .join("\n");
+
+  it("פונטים מאוחסנים מקומית; preload רק לשני קבצי ה-hebrew", () => {
+    const preloads = [...html.matchAll(/<link[^>]*rel="preload"[^>]*as="font"[^>]*>/g)].map((m) => m[0]);
+    expect(preloads).toHaveLength(2);
+    expect(preloads.every((l) => /-hebrew-/.test(l))).toBe(true);
+    for (const f of ["FrankRuhlLibre-hebrew-400-900", "FrankRuhlLibre-latin-400-900", "Heebo-hebrew-300-800", "Heebo-latin-300-800"]) {
+      expect(existsSync(join(clientDir, "fonts", `${f}.woff2`)), f).toBe(true);
+    }
+    expect(html + css).not.toContain("fonts.googleapis.com");
+  });
+
+  it("בלי הזהב הישן, ועם צבע המותג ember", () => {
+    expect(css.toLowerCase()).not.toContain("#d4a24c");
+    expect(css.toLowerCase()).toContain("#e8893a");
+  });
+
+  it("בדיוק שני פרקי תמונה קבועה בדף הבית, ובלי background-attachment: fixed", () => {
+    expect(html.match(/<section[^>]*class="stage"/g)?.length).toBe(2);
+    expect(css).not.toMatch(/background-attachment:\s*fixed/);
+    expect(css).not.toMatch(/100dvh/);
+  });
+
+  it("כל שירות מקשר להזמנה עם הסוג שנבחר", () => {
+    for (const id of [1, 2, 3, 4]) expect(html).toContain(`href="/book?service=${id}"`);
+  });
+
+  it("כפתור צף בדף הבית, ולא בעמוד ההזמנה", () => {
+    expect(html).toContain('class="dock"');
+    expect(book).not.toContain('class="dock"');
+    expect(existsSync(join(clientDir, "design-preview")), "design-preview נמחק").toBe(false);
+  });
+
+  it("הכותרת אטומה כברירת מחדל; הסקריפט שהופך אותה לשקופה – רק בדף הבית", () => {
+    const header = (h: string) => h.match(/<header[^>]*>/)?.[0] ?? "";
+    expect(header(html)).toMatch(/class="[^"]*site-header--solid/);
+    expect(header(html)).not.toContain("is-over-hero");
+    expect(html).toContain("IntersectionObserver");
+    expect(html).toContain("data-header-overlay");
+    expect(header(book)).toMatch(/class="[^"]*site-header--solid/);
+    for (const p of ["book", "book/done", "my", "accessibility", "privacy"]) {
+      expect(readFileSync(join(clientDir, p, "index.html"), "utf-8"), p).not.toContain("IntersectionObserver");
+    }
+  });
+
+  it("שם הלוגו הנגיש מכיל את הטקסט הגלוי (WCAG 2.5.3)", () => {
+    const brand = html.match(/<a class="brand"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
+    expect(brand).not.toContain("aria-label");
+    expect(brand).toContain("קובי טולדנו");
+    expect(brand).toContain("לדף הבית");
+  });
+
+  it("הכפתור הצף בתוך nav עם שם", () => {
+    expect(html).toMatch(/<nav class="dock"[^>]*aria-label="קביעת תור"/);
+  });
+
+  it("קישור דילוג לתוכן", () => {
+    expect(html).toMatch(/<a class="skip-link" href="#main">דלג לתוכן<\/a>/);
   });
 });
