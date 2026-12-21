@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice" role="img" aria-label="איור זמני: דיוקן ספר. יוחלף בצילום של קובי">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb8a6"/><stop offset="1" stop-color="#e5432b"/></linearGradient></defs>
+  <rect width="800" height="1000" fill="url(#g)"/>
+  <circle cx="400" cy="380" r="150" fill="#15140f"/>
+  <path d="M260 330 Q400 170 540 330 Q520 250 400 230 Q280 250 260 330Z" fill="#15140f"/>
+  <path d="M310 450 Q400 600 490 450 Q470 560 400 580 Q330 560 310 450Z" fill="#15140f"/>
+  <path d="M120 1000 Q140 640 400 620 Q660 640 680 1000Z" fill="#15140f"/>
+  <path d="M330 640 L400 760 L470 640" fill="none" stroke="#f2ede4" stroke-width="18"/>
+  <g transform="translate(560 760) rotate(-30)" fill="none" stroke="#f2ede4" stroke-width="14"><circle cx="0" cy="-36" r="26"/><circle cx="0" cy="36" r="26"/><path d="M20 -20 L160 30 M20 20 L160 -30"/></g>
+</svg>
