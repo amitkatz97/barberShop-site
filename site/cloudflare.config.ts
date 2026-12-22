@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 import d1 from "./d1-databases.json" with { type: "json" };
 
 /**
@@ -21,6 +21,11 @@ export default defineConfig((ctx) => {
       name: isLive ? "kobi-toledano-site" : "kobi-toledano-site-staging",
       compatibilityDate: "2026-12-01",
       compatibilityFlags: ["nodejs_compat"],
+      // Astro מטפל בבקשות כרגיל; src/worker.ts מוסיף ניקוי תקופתי (scheduled) – ראו src/lib/purge.ts
+      entrypoint: "./src/worker.ts",
+      // ניקוי כל שעה בדקה 17 (Cron רץ ב-UTC), כדי שמחיקה "אחרי 24 שעות" (/privacy) תתקיים תוך שעה לכל היותר.
+      // מדיניות הפרטיות מתחייבת: קודים, מונים ועותקי הודעות – 24 שעות; מכשירים – 30 יום בלי שימוש.
+      triggers: [triggers.scheduled({ schedule: "17 * * * *" })],
       observability: { enabled: true },
       env: {
         // מסד הנתונים. המזהים ב-d1-databases.json (לא סודיים).

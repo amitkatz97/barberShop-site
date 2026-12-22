@@ -16,18 +16,21 @@ import {
   visitTitle,
   toInternational,
 } from "../config/business";
-import { images } from "../config/images";
+import { DESKTOP_MEDIA, images, MOBILE_MEDIA } from "../config/images";
 
 const contact = contactLinks();
 const nav = navigationLinks();
 /** קרדיט חובה לאריחי OpenStreetMap (ODbL). */
 const osmCopyright = "https://www.openstreetmap.org/copyright";
 
-// נתוני Schema לעסק מקומי (SEO). טלפון נכנס רק כשיש מספר.
+// נתוני Schema לעסק מקומי (SEO). טלפון נכנס רק כשיש מספר, תמונה וכתובת – רק כשיש דומיין.
+// שעות פתיחה (openingHoursSpecification) לא נכנסות: הן מנוהלות במסד (F7) ומשתנות, והדף נבנה סטטי –
+// עותק קבוע היה מתיישן ומציג לגוגל שעות שגויות. השעות מוצגות בדף מהמסד (server island).
 const schema = {
   "@context": "https://schema.org",
   "@type": "HairSalon",
   name: business.name,
+  ...(Astro.site ? { "@id": new URL("/#business", Astro.site).href, image: new URL(images.og.src, Astro.site).href } : {}),
   address: {
     "@type": "PostalAddress",
     streetAddress: business.address.street,
@@ -43,6 +46,9 @@ const schema = {
 
 <BaseLayout header="overlay">
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(schema)} />
+  <!-- LCP: תמונת הפתיח מתחילה לרדת לפני שה-CSS מגיע. רק הקובץ שמתאים למסך (media), ורק AVIF (type – דפדפן בלי AVIF מדלג) -->
+  <link slot="head" rel="preload" as="image" href={images.heroMobile.avif} type="image/avif" media={MOBILE_MEDIA} fetchpriority="high" />
+  <link slot="head" rel="preload" as="image" href={images.hero.avif} type="image/avif" media={DESKTOP_MEDIA} fetchpriority="high" />
 
   <!-- F10: "יש לך תור" – רק במכשיר מזוהה, נטען אחרי הדף (server island, no-store), קבוע מעל התוכן -->
   <AppointmentBannerIsland server:defer />
@@ -121,7 +127,7 @@ const schema = {
           <div>
             <dt>טלפון</dt>
             <dd>
-              {contact.hasPhone ? <a href={contact.tel!} class="ltr">{contact.display}</a> : contact.display}
+              {contact.hasPhone ? <a href={contact.tel!} class="ltr">{contact.display}</a> : <span id="phone-status">{contact.display}</span>}
               <span class="visit__contact">
                 {
                   contact.hasPhone ? (
@@ -133,8 +139,8 @@ const schema = {
                     </>
                   ) : (
                     <>
-                      <button class="btn btn--ghost btn--sm" type="button" disabled>חיוג</button>
-                      <button class="btn btn--ghost btn--sm" type="button" disabled>וואטסאפ</button>
+                      <button class="btn btn--ghost btn--sm" type="button" disabled aria-describedby="phone-status">חיוג</button>
+                      <button class="btn btn--ghost btn--sm" type="button" disabled aria-describedby="phone-status">וואטסאפ</button>
                     </>
                   )
                 }
@@ -142,8 +148,9 @@ const schema = {
             </dd>
           </div>
         </dl>
-        <!-- מפה קבועה (תמונה, בלי הטמעה ובלי עוגיות). לחיצה = ניווט ב-Google Maps -->
-        <figure class="visit__map">
+        <!-- מפה קבועה (תמונה, בלי הטמעה ובלי עוגיות). לחיצה = ניווט ב-Google Maps.
+             div ולא figure: אחרת השם הנגיש של האזור יוצא מהקרדיט ("© OpenStreetMap contributors") -->
+        <div class="visit__map">
           <a href={nav.googleMaps} target="_blank" rel="noopener">
             <picture>
               <source srcset={images.map.avif} type="image/avif" />
@@ -151,11 +158,11 @@ const schema = {
             </picture>
             <span class="visually-hidden"> – ניווט ב-Google Maps (נפתח באפליקציה או בחלון חדש)</span>
           </a>
-          <figcaption class="visit__credit">
+          <p class="visit__credit">
             <a href={osmCopyright} target="_blank" rel="noopener" dir="ltr" lang="en">© OpenStreetMap contributors<span lang="he" dir="rtl" class="visually-hidden"> (נפתח בחלון חדש)</span>
             </a>
-          </figcaption>
-        </figure>
+          </p>
+        </div>
         <ul class="visit__nav" role="list" aria-label="ניווט למספרה">
           <li>
             <a class="btn btn--ghost btn--sm" href={nav.googleMaps} target="_blank" rel="noopener">
@@ -341,11 +348,18 @@ const schema = {
     width: 100%;
     aspect-ratio: 8 / 5;
     object-fit: cover;
+    object-position: 50% 50%; /* הנעץ במרכז התמונה */
     border-radius: var(--r-field);
     border: 1px solid var(--line);
   }
+  /* במובייל הכרטיס צר: חיתוך ריבועי סביב הנעץ = זום של פי 1.6 בערך, בלי עוד קובץ */
+  @media (max-width: 47.99rem) {
+    .visit__map img {
+      aspect-ratio: 1 / 1;
+    }
+  }
   .visit__credit {
-    margin-top: var(--sp-1);
+    margin: var(--sp-1) 0 0;
     font-size: 0.8125rem;
     line-height: 1.4;
     color: var(--muted);

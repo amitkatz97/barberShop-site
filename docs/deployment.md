@@ -241,6 +241,31 @@ curl https://<כתובת workers.dev>/api/health
 - **גיבוי:** D1 Time Travel מאפשר שחזור לכל נקודה ב-7 הימים האחרונים במסלול החינמי (30 יום ב-Paid; אומת, ראו d1/platform/limits). בנוסף, לפני העלייה לאוויר: ייצוא יומי (`d1 export`) מ-cron או מ-GitHub Action לאחסון נפרד, ובדיקת שחזור אחת.
 - **ניטור:** בדיקת זמינות על `/api/health` (למשל Cloudflare Health Checks או שירות uptime חינמי), ו-observability מופעל ב-Worker (לוגים).
 
+## ניקוי יומי (Cron Trigger)
+
+מדיניות הפרטיות (/privacy) מתחייבת שהמידע הזמני יימחק גם כשאין פעילות באתר. לכן ל-Worker יש Cron Trigger יומי (חינמי, גם במסלול Free):
+
+- **תדירות:** כל שעה בדקה 17 (כדי שמחיקה "אחרי 24 שעות" תתקיים בפועל תוך שעה לכל היותר).
+- **הגדרה:** ב-`site/cloudflare.config.ts`: `entrypoint: "./src/worker.ts"` ו-`triggers.scheduled({ schedule: "17 * * * *" })`. הקובץ `src/worker.ts` מעביר את `fetch` של Astro כמו שהוא, ומוסיף `scheduled` שמריץ את `runDailyPurge` (`src/lib/purge.ts`).
+- **שעה:** Cron רץ ב-UTC. ‏01:17 UTC הוא 03:17 שעון ישראל בחורף ו-04:17 בקיץ. בשני המקרים זו שעה שקטה.
+- **מה נמחק (פקודה אחת ב-batch):**
+  - `verification_codes`, `rate_limits` ו-`notification_outbox` בני יותר מ-24 שעות.
+  - מכשירים (`devices`) שלא היו בשימוש 30 יום, יחד עם `device_appointments` שלהם.
+  - `admin_sessions` שפג תוקפם.
+  - התורים עצמם לא נמחקים.
+- **לוג:** שורה אחת עם מספרים בלבד, בלי פרטים אישיים, למשל `cron purge (17 * * * *): {"verificationCodes":0,...}`.
+- **הניקוי בזמן פעילות נשאר** (אחרי קביעת תור ושליחת או אימות קוד). ה-Cron רק מבטיח שהניקוי יקרה גם בלי פעילות.
+
+**אימות ב-staging אחרי פריסה:**
+1. Dashboard → Workers & Pages → `kobi-toledano-site-staging` → Settings → Trigger Events. אמורה להופיע Cron Trigger אחת: `17 * * * *`. אם היא חסרה, `cf workers triggers deploy` מחיל את ה-triggers מההגדרה.
+2. באותו מסך אפשר לראות את הריצות האחרונות (Past Cron Events). אחרי 01:17 UTC הראשון אמורה להופיע ריצה בסטטוס Success.
+3. בלשונית Logs/Observability של ה-Worker: חפשו `cron purge` ובדקו שיש שורה עם מספרים, ושאין `cron purge failed`.
+4. אימות ישיר (אופציונלי): מכניסים ל-D1 של staging שורת `rate_limits` עם `window_start` ישן (למשל `2020-01-01T00:00:00Z`), ומוודאים שאחרי הריצה הבאה היא נמחקה.
+
+**בדיקה מקומית:**
+- `npm test` מריץ את `tests/purge.test.ts` (לוגיקת הניקוי וה-handler).
+- `tests/build.test.ts` בודק שה-Worker שנבנה כולל את ה-trigger ואת `scheduled`.
+
 ## SEO (מצב נוכחי)
 
 - staging לא נסרק: `robots.txt` חוסם הכל, ובכל העמודים יש `noindex`, כל עוד `PUBLIC_SITE_URL` לא מוגדר.

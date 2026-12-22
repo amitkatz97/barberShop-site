@@ -3,6 +3,7 @@ import "../styles/global.css";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import { business } from "../config/business";
+import { images } from "../config/images";
 
 interface Props {
   /** כותרת העמוד (בלי שם העסק – הוא מתווסף אוטומטית). */
@@ -36,6 +37,8 @@ const fullTitle = title ? `${title} | ${business.name}` : business.name;
 // עד שער 3 האתר לא נסרק (אין דומיין קבוע). PUBLIC_SITE_URL מוגדר רק בבניית production.
 const indexable = Boolean(import.meta.env.PUBLIC_SITE_URL) && !noindex;
 const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
+// תמונת שיתוף: חייבת כתובת מלאה, ולכן רק כשיש דומיין (PUBLIC_SITE_URL). ב-staging – בלי תמונה בתצוגה המקדימה.
+const ogImage = Astro.site ? new URL(images.og.src, Astro.site).href : undefined;
 ---
 
 <!doctype html>
@@ -56,6 +59,19 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : un
     <meta property="og:locale" content="he_IL" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
+    <meta property="og:site_name" content={business.name} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    {
+      ogImage && (
+        <>
+          <meta property="og:image" content={ogImage} />
+          <meta property="og:image:width" content={String(images.og.width)} />
+          <meta property="og:image:height" content={String(images.og.height)} />
+          <meta property="og:image:alt" content={images.og.alt} />
+        </>
+      )
+    }
+    <meta name="twitter:card" content={ogImage ? "summary_large_image" : "summary"} />
     <slot name="head" />
   </head>
   <body class:list={{ "has-dock": dock }}>

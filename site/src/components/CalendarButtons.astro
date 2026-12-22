@@ -56,7 +56,15 @@ const icsPrimary = !googleUrl || ios;
   {
     !ios && (
       <a class:list={["btn", { "btn--ghost": !icsPrimary }]} href={icsUrl} aria-describedby="ics-help" data-cal-ics>
-        <span data-cal-ics-label>{icsLabel}</span> <bdi dir="ltr" data-cal-ics-devices>(iPhone / Outlook)</bdi>
+        <span data-cal-ics-label>{icsLabel}</span>
+        {!android && (
+          <>
+            {" "}
+            <bdi dir="ltr" data-cal-ics-devices>
+              (iPhone / Outlook)
+            </bdi>
+          </>
+        )}
       </a>
     )
   }

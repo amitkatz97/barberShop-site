@@ -94,7 +94,8 @@ describe("הכפתורים לפי פלטפורמה", () => {
 
   it("אנדרואיד: גוגל ראשי עם intent, בלי target (Chrome פותח אפליקציה רק מניווט רגיל), גיבוי לדפדפן; ics משני", async () => {
     const a = anchors(await render({ platform: "android" }));
-    expect(a.map((x) => x.text)).toEqual(["שמור ביומן גוגל", "הורד קובץ יומן (iPhone / Outlook)"]);
+    // באנדרואיד בלי "(iPhone / Outlook)" – שם זה מבלבל
+    expect(a.map((x) => x.text)).toEqual(["שמור ביומן גוגל", "הורד קובץ יומן"]);
     expect(a[0]!.attrs).toContain('class="btn"');
     expect(a[0]!.attrs).toContain(`href="${androidIntentUrl(web)}"`);
     expect(a[0]!.attrs).not.toContain("target=");

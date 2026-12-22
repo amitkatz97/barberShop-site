@@ -99,7 +99,8 @@ const isOverlay = variant === "overlay";
   }
   /* דף הבית: שקופה (עם גרדיאנט) רק כשהסקריפט מסמן שהפתיח בתצוגה */
   .site-header--home {
-    background-image: linear-gradient(to bottom, rgba(15, 13, 11, 0.85), rgba(15, 13, 11, 0));
+    /* כהה יותר בשורה של "עיצוב שיער · טבריה" (13px): ניגודיות 4.5:1 גם מעל נקודת אור בצילום (QA F1) */
+    background-image: linear-gradient(to bottom, rgba(15, 13, 11, 0.92) 0%, rgba(15, 13, 11, 0.8) 60%, rgba(15, 13, 11, 0) 100%);
     transition: background-color var(--dur) ease, border-color var(--dur) ease;
   }
   .site-header--home.is-over-hero {
