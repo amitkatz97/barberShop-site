@@ -145,7 +145,7 @@ describe("/my/<קוד> – צפייה", () => {
     const { code, id } = await seed("2026-12-21", 10 * 60); // בדיוק שעתיים
     const { main: m } = await my(code);
     expect(m).toMatch(/<button class="btn btn--danger" type="button" disabled/);
-    expect(m).toContain("אפשר לשנות או לבטל עד שעתיים לפני התור. לשינוי עכשיו, התקשר למספרה.");
+    expect(m).toContain("אפשר לשנות או לבטל עד שעתיים לפני התור. לשינוי עכשיו, התקשר למספרה. הכתובת: הרב קוק 6, טבריה.");
     expect(m).not.toContain("?action=cancel");
     const asked = await my(code, "?action=cancel");
     expect(asked.main).not.toContain("כן, בטל את התור");
@@ -246,10 +246,44 @@ describe("/my/<קוד> – שינוי", () => {
     await seed("2026-12-22", 11 * 60, { name: "אחר" });
     const r = await my(code, "", { method: "POST", body: { intent: "change", day: "2026-12-22", time: "11:00" } });
     expect(r.res.status).toBe(422);
-    expect(r.main).toContain("השעה שבחרת כבר לא פנויה");
+    expect(r.main).toContain("השעה כבר נתפסה, בחר שעה אחרת");
+    expect(r.main).not.toContain("השעה שבחרת כבר לא פנויה");
     expect((raw.prepare("SELECT starts_at FROM appointments WHERE id = ?").get(id) as { starts_at: string }).starts_at).toBe(toIsoUtc(zonedToUtc("2026-12-22", 600)));
     expect(r.main).toContain("אשר את השעה החדשה");
     expect(outbox()).toHaveLength(0);
+  });
+
+  it("שליחה כפולה בלי JS אחרי שינוי שהצליח: 303 ל-'התור כבר בשעה הזו', בלי שגיאה, בלי SMS נוסף", async () => {
+    const { code } = await seed("2026-12-22", 10 * 60);
+    const body = { intent: "change", day: "2026-12-22", time: "11:00" };
+    expect((await my(code, "", { method: "POST", body })).res.headers.get("location")).toBe(`/my/${code}?done=changed`);
+    await vi.waitFor(() => expect(outbox().filter((r) => r.channel === "sms")).toHaveLength(1));
+    const again = await my(code, "", { method: "POST", body });
+    expect(again.res.status).toBe(303);
+    expect(again.res.headers.get("location")).toBe(`/my/${code}?done=same`);
+    const shown = await my(code, "?done=same");
+    expect(shown.main).toContain("התור כבר בשעה הזו.");
+    expect(shown.main).not.toContain('class="msg msg--error"');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(outbox().filter((r) => r.channel === "sms")).toHaveLength(1);
+  });
+
+  it("שינוי בלי שעה: 'בחר שעה חדשה מהרשימה', בלי שינוי", async () => {
+    const { code } = await seed("2026-12-22", 10 * 60);
+    const r = await my(code, "", { method: "POST", body: { intent: "change", day: "2026-12-22" } });
+    expect(r.res.status).toBe(422);
+    expect(r.main).toContain("בחר שעה חדשה מהרשימה.");
+  });
+
+  it("?day= של יום סגור: היום הפנוי הקרוב ממנו + הודעה (כמו F3); יום לא תקין – הראשון, בלי הודעה", async () => {
+    const { code } = await seed("2026-12-22", 10 * 60);
+    // ו׳ 25.12 סגור → הקרוב ממנו והלאה: א׳ 27.12
+    const closed = await my(code, "?action=change&day=2026-12-25");
+    expect(closed.main).toContain("אין שעות פנויות ביום שישי 25 בדצמבר. היום הפנוי הקרוב: יום ראשון 27 בדצמבר.");
+    expect(closed.main).toMatch(/value="2026-12-27"[^>]*checked/);
+    const bad = await my(code, "?action=change&day=xyz");
+    expect(bad.main).not.toContain("היום הפנוי הקרוב");
+    expect(bad.main).toMatch(/value="2026-12-21"[^>]*checked/);
   });
 
   it("פחות משעתיים: שינוי ישיר נדחה (409)", async () => {

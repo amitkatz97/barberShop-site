@@ -52,6 +52,16 @@ const isCancelled = state === "cancelled" || state === "cancelled_by_shop";
       )
     }
     {
+      done === "same" && state !== "cancelled" && state !== "cancelled_by_shop" && (
+        <div class="msg" role="status">
+          <span class="msg__icon" aria-hidden="true">i</span>
+          <div class="msg__body">
+            <p class="msg__title">התור כבר בשעה הזו.</p>
+          </div>
+        </div>
+      )
+    }
+    {
       done === "cancelled" && state === "cancelled" && (
         <div class="msg msg--success" role="status">
           <span class="msg__icon" aria-hidden="true">✓</span>
@@ -168,6 +178,14 @@ const isCancelled = state === "cancelled" || state === "cancelled_by_shop";
             </div>
           ) : (
             <>
+              {change.notice && (
+                <div class="msg" role="status">
+                  <span class="msg__icon" aria-hidden="true">i</span>
+                  <div class="msg__body">
+                    <p>{change.notice}</p>
+                  </div>
+                </div>
+              )}
               <form method="get" action={basePath} class="booking__form">
                 <input type="hidden" name="action" value="change" />
                 <fieldset class="fieldset">
@@ -261,7 +279,20 @@ const isCancelled = state === "cancelled" || state === "cancelled_by_shop";
             )}
           </div>
           <p class="field__hint" id="lock-note">
-            {state === "open" ? "אפשר לשנות או לבטל עד שעתיים לפני התור." : LOCKED_TEXT}
+            {state === "open" ? (
+              "אפשר לשנות או לבטל עד שעתיים לפני התור."
+            ) : (
+              <>
+                {LOCKED_TEXT}{" "}
+                {shopContact.href ? (
+                  <a href={shopContact.href} dir="ltr">
+                    {shopContact.text}
+                  </a>
+                ) : (
+                  <>הכתובת: {shopContact.text}.</>
+                )}
+              </>
+            )}
           </p>
         </>
       )

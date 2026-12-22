@@ -89,8 +89,14 @@ const more = view.upcoming.length - 1;
     align-items: center;
     gap: var(--sp-2);
   }
+  /* יעד מגע לפחות --tap (48px) לכל כיוון, design.md */
   .appt-banner .link-action {
-    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap);
+    min-width: var(--tap);
+    padding-inline: var(--sp-2);
     color: var(--ember);
     font-weight: 700;
   }

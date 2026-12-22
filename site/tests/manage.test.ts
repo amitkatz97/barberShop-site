@@ -261,6 +261,12 @@ describe("זיהוי המכשיר", () => {
     const day20 = new Date(NOW.getTime() + 20 * 86400_000);
     expect((await deviceView(d1, t2, day20)).known).toBe(true); // מעדכן last_seen_at
     expect((await deviceView(d1, t2, new Date(day20.getTime() + 20 * 86400_000))).known).toBe(true);
+
+    // גם גישה ישירה ל-/my/t/<id> (deviceOwns) מאריכה את המכשיר בשרת, כמו את העוגייה
+    const t3 = generateDeviceToken();
+    await linkDevice(d1, t3, id, NOW);
+    expect(await deviceOwns(d1, t3, id, day20)).toBe(true);
+    expect(await deviceOwns(d1, t3, id, new Date(day20.getTime() + 20 * 86400_000))).toBe(true);
   });
 
   it("קישור אותו מכשיר לאותו תור פעמיים – בלי כפילות", async () => {

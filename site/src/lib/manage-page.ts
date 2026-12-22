@@ -13,7 +13,7 @@ import { bookingEnv, type BookingEnv } from "./booking-runtime";
 import { clientIp, isSameOrigin } from "./admin/auth";
 import { afterCustomerCancel, afterCustomerChange } from "./booking-notify";
 import { BOOKING_RATE_LIMIT } from "./booking-submit";
-import { ERROR_MESSAGES, type DayOption } from "./booking";
+import { dayFullMessage, ERROR_MESSAGES, type DayOption } from "./booking";
 import { googleCalendarUrl } from "./calendar";
 import {
   DEVICE_COOKIE,
@@ -57,6 +57,8 @@ export interface ChangeView {
   days: DayOption[];
   selected: DayOption | null;
   error: string | null;
+  /** F3: היום שביקשו סגור / מלא → "אין שעות פנויות ב… היום הפנוי הקרוב: …" */
+  notice: string | null;
 }
 
 export interface ManageView {
@@ -64,7 +66,8 @@ export interface ManageView {
   state: ManageState;
   basePath: string;
   action: "view" | "cancel" | "change";
-  done: "cancelled" | "changed" | null;
+  /** same: שליחה חוזרת של שינוי שכבר נשמר (בלי JS) – התור כבר בשעה הזו */
+  done: "cancelled" | "changed" | "same" | null;
   /** הודעת שגיאה (למשל: חסום, השעה נתפסה) */
   error: string | null;
   change: ChangeView | null;
@@ -99,7 +102,11 @@ const FAIL_TEXT: Record<string, string> = {
   not_active: "התור הזה כבר לא פעיל, ולא שונה.",
   rate_limited: "",
   ...ERROR_MESSAGES,
+  // F10: "אם מישהו אחר תפס את השעה רגע לפני, מוצגת הודעה 'השעה כבר נתפסה, בחר שעה אחרת'" –
+  // בין אם נתפס בבדיקה המוקדמת (not_available) ובין אם בתוך ה-UPDATE (conflict)
+  not_available: "השעה כבר נתפסה, בחר שעה אחרת. התור הקודם שלך נשאר בתוקף.",
 };
+const PICK_TIME_TEXT = "בחר שעה חדשה מהרשימה.";
 
 function parseDayTime(get: (k: string) => string | null): { day: string | null; time: string | null } {
   const d = (get("day") ?? "").trim();
@@ -207,6 +214,9 @@ export async function runManagePage(ctx: ManagePageCtx): Promise<ManagePageResul
         status = 429;
         headers.set("Retry-After", String(rl.retryAfterSec));
         error = `יותר מדי ניסיונות מהחיבור הזה. התור לא שונה. אפשר לנסות שוב ${retryInText(rl.retryAfterSec)}.`;
+      } else if (!day || !time) {
+        status = 422;
+        error = PICK_TIME_TEXT;
       } else {
         const opts = await changeOptions(db, appt, now);
         const r = await changeTime(db, appt, opts, day, time, now);
@@ -214,6 +224,8 @@ export async function runManagePage(ctx: ManagePageCtx): Promise<ManagePageResul
           background(ctx, afterCustomerChange(env, r.appointment, r.previousStart, link));
           return { kind: "redirect", location: `${basePath}?done=changed`, headers };
         }
+        // שליחה כפולה (בלי JS) אחרי שינוי שהצליח, או בחירה של השעה הנוכחית: אין מה לשנות – לא שגיאה
+        if (r.reason === "unchanged") return { kind: "redirect", location: `${basePath}?done=same`, headers };
         status = r.reason === "locked" || r.reason === "past" || r.reason === "not_active" || r.reason === "conflict" ? 409 : 422;
         error = FAIL_TEXT[r.reason] ?? FAIL_TEXT.not_active!;
         appt = (await getAppointment(db, appt.id)) ?? appt;
@@ -235,10 +247,10 @@ export async function runManagePage(ctx: ManagePageCtx): Promise<ManagePageResul
     action = "view";
     if (state === "locked" && !error) error = LOCKED_TEXT;
   }
-  if (action === "change" && !change) change = await buildChange(db, appt, now, parseDayTime((k) => q.get(k)).day);
+  if (action === "change" && !change) change = await buildChange(db, appt, now, (q.get("day") ?? "").trim().slice(0, 20) || null);
 
   const doneParam = q.get("done");
-  const done = !isPost && (doneParam === "cancelled" || doneParam === "changed") ? doneParam : null;
+  const done = !isPost && (doneParam === "cancelled" || doneParam === "changed" || doneParam === "same") ? doneParam : null;
   const icsBase = code ? `/book/calendar.ics?code=${encodeURIComponent(code)}` : `/book/calendar.ics?id=${appt.id}`;
   const showCalendar = appt.status === "booked" ? appt.end.getTime() > now.getTime() : appt.start.getTime() > now.getTime();
   return {
@@ -263,9 +275,27 @@ export async function runManagePage(ctx: ManagePageCtx): Promise<ManagePageResul
   };
 }
 
+/**
+ * מסך בחירת היום והשעה. יום שביקשו (?day=) ואין בו שעות – כמו ב-F3 (שלב 2 של ההזמנה):
+ * היום הפנוי הקרוב ממנו והלאה (אם אין – הקרוב לפניו), עם הודעה. יום לא תקין / מחוץ לחלון – הקרוב מהיום.
+ */
 async function buildChange(db: D1Database, appt: ManageAppt, now: Date, day: string | null): Promise<ChangeView> {
   const opts = await changeOptions(db, appt, now);
   const open = opts.days.filter((d) => d.status === "open");
-  const selected = (day && open.find((d) => d.date === day)) || open[0] || null;
-  return { days: opts.days, selected, error: null };
+  let selected: DayOption | null = open[0] ?? null;
+  let notice: string | null = null;
+  if (day && open.length > 0) {
+    const exact = open.find((d) => d.date === day);
+    if (exact) selected = exact;
+    else {
+      const all = opts.days;
+      const valid = isLocalDate(day);
+      const inWindow = valid && all.length > 0 && day >= all[0]!.date && day <= all[all.length - 1]!.date;
+      selected = !inWindow
+        ? open[0]!
+        : open.find((d) => d.date >= day) || [...open].reverse().find((d) => d.date < day) || open[0]!;
+      notice = valid ? dayFullMessage({ kind: "day_full", requested: day, shown: selected.date }, now) : null;
+    }
+  }
+  return { days: opts.days, selected, error: null, notice };
 }

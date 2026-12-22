@@ -276,12 +276,17 @@ export async function deviceView(db: D1Database, token: string, now: Date): Prom
 export async function deviceOwns(db: D1Database, token: string, appointmentId: number, now: Date): Promise<boolean> {
   const r = await db
     .prepare(
-      `SELECT 1 AS ok FROM device_appointments da JOIN devices d ON d.id = da.device_id
+      `SELECT d.id, d.last_seen_at FROM device_appointments da JOIN devices d ON d.id = da.device_id
        WHERE d.token_hash = ?1 AND da.appointment_id = ?2 AND d.last_seen_at > ?3`,
     )
     .bind(await hashDeviceToken(token), appointmentId, toIsoUtc(new Date(now.getTime() - DEVICE_IDLE_MS)))
-    .first<{ ok: number }>();
-  return Boolean(r);
+    .first<{ id: number; last_seen_at: string }>();
+  if (!r) return false;
+  // העוגייה מתחדשת ל-30 יום בכל שימוש – גם השרת (כמו ב-deviceView, לכל היותר פעם ב-12 שעות)
+  if (now.getTime() - Date.parse(r.last_seen_at) > TOUCH_AFTER_MS) {
+    await db.prepare("UPDATE devices SET last_seen_at = ?2 WHERE id = ?1").bind(r.id, toIsoUtc(now)).run();
+  }
+  return true;
 }
 
 /** "הסתר מהמכשיר הזה": מוחק את המכשיר ואת הקשר שלו לתורים (CASCADE). התורים עצמם לא משתנים. */

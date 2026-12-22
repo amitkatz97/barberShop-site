@@ -11,7 +11,7 @@ import { getDb } from "../../lib/db";
 import { isSameOrigin } from "../../lib/admin/auth";
 import { DEVICE_COOKIE, deviceCookie, isWellFormedDeviceToken, readCookie } from "../../lib/manage-code";
 import { deviceView, forgetDevice, manageState, type DeviceView } from "../../lib/manage";
-import { LOCKED_TEXT } from "../../lib/manage-page";
+import { LOCKED_TEXT, shopContact } from "../../lib/manage-page";
 import { spokenDate } from "../../lib/booking";
 import { formatLocalTime, localDateOf } from "../../lib/time";
 
@@ -136,6 +136,13 @@ const list = view?.known ? [...view.upcoming, ...view.cancelledByShop].sort((a, 
                       ) : (
                         <p class="my-card__note">
                           {LOCKED_TEXT}{" "}
+                          {shopContact.href ? (
+                            <a href={shopContact.href} dir="ltr">
+                              {shopContact.text}
+                            </a>
+                          ) : (
+                            <>הכתובת: {shopContact.text}.</>
+                          )}{" "}
                           <a class="link-action" href={`/my/t/${a.id}`}>
                             פרטים
                           </a>
