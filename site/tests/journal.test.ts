@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestD1 } from "./helpers/d1";
 import {
+  weekOpenDate,
   buildJournal,
   cancelByShop,
   journalUrl,
@@ -235,5 +236,19 @@ describe("cancelByShop", () => {
     expect(await cancelByShop(d1, 9999, NOW)).toEqual({ ok: false, reason: "not_found" });
     const current = insertAppt(raw, "2026-12-21T09:45:00Z", "2026-12-21T10:15:00Z");
     expect(await cancelByShop(d1, current, NOW)).toMatchObject({ ok: true, already: false });
+  });
+});
+
+describe("weekOpenDate (תצוגת שבוע)", () => {
+  const day = (date: string, activeCount = 0, isToday = false) => ({ date, activeCount, isToday });
+  it("השבוע הנוכחי – היום, גם אם יש תורים קודם", () => {
+    expect(weekOpenDate([day("2027-01-03", 2), day("2027-01-04", 0, true), day("2027-01-05", 1)])).toBe("2027-01-04");
+  });
+  it("שבוע אחר – היום הראשון עם תורים פעילים", () => {
+    expect(weekOpenDate([day("2027-01-10"), day("2027-01-11"), day("2027-01-12", 3), day("2027-01-13", 1)])).toBe("2027-01-12");
+  });
+  it("שבוע בלי תורים – היום הראשון; בלי ימים – undefined", () => {
+    expect(weekOpenDate([day("2027-01-10"), day("2027-01-11")])).toBe("2027-01-10");
+    expect(weekOpenDate([])).toBeUndefined();
   });
 });

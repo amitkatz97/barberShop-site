@@ -7,15 +7,26 @@ import {
   isSameOrigin,
   readSessionToken,
 } from "./lib/admin/auth";
+import { applySecurityHeaders } from "./lib/security-headers";
+
+const SITE_URL: string | undefined = import.meta.env.PUBLIC_SITE_URL || undefined;
 
 /**
- * שומר על אזור הניהול (requirements F9: "אף עמוד ניהול לא נגיש בלי התחברות").
+ * כל תשובה מה-Worker מקבלת כותרות אבטחה (src/lib/security-headers.ts). כותרות שהעמוד הגדיר בעצמו נשארות.
+ *
+ * בנוסף, שומר על אזור הניהול (requirements F9: "אף עמוד ניהול לא נגיש בלי התחברות").
  * כל בקשה ל-/admin או ל-/api/admin נבדקת כאן בצד השרת, לפני שהעמוד רץ:
  * - בלי סשן תקף: עמוד → הפניה לטופס ההתחברות; API → 401.
  * - בקשה שמשנה מצב (POST וכו') ממקור אחר → 403 (CSRF).
  * - כל תשובה: בלי מטמון ובלי סריקה.
  */
 export const onRequest = defineMiddleware(async (ctx, next) => {
+  // עמודים שנבנו מראש מוגשים כקבצים סטטיים – הכותרות שלהם ב-_headers (astro.config.mjs)
+  if (ctx.isPrerendered) return adminGuard(ctx, next);
+  return applySecurityHeaders(await adminGuard(ctx, next), SITE_URL);
+});
+
+const adminGuard = async (ctx: Parameters<Parameters<typeof defineMiddleware>[0]>[0], next: () => Promise<Response>): Promise<Response> => {
   const { pathname } = ctx.url;
   if (!isAdminPath(pathname)) return next();
 
@@ -61,7 +72,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
       );
     }
     const loginUrl = new URL("/admin/login", ctx.url);
-    if (method === "GET" && pathname !== "/admin" && pathname !== "/admin/") loginUrl.searchParams.set("next", pathname);
+    if (method === "GET" && pathname !== "/admin" && pathname !== "/admin/") loginUrl.searchParams.set("next", pathname + ctx.url.search);
     const res = new Response(null, { status: 303, headers: { Location: loginUrl.pathname + loginUrl.search } });
     // עוגייה שכבר לא בתוקף (פג תוקף / יציאה ממכשיר אחר) – מוחקים אותה
     if (token) res.headers.append("Set-Cookie", clearSessionCookie());
@@ -69,4 +80,4 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   }
 
   return secure(await next());
-});
+};

@@ -239,3 +239,23 @@ describe("מדיניות פרטיות ותחזוקה", () => {
     expect(entry).toContain("runDailyPurge");
   });
 });
+
+describe("כותרות לקבצים סטטיים (_headers)", () => {
+  const headers = readFileSync(join(clientDir, "_headers"), "utf-8");
+  it("כותרות אבטחה לכל האתר, מטמון לפונטים/תמונות, immutable ל-/_astro (מה-adapter) – בלי כפילות", () => {
+    expect(headers).toMatch(/^\/\*\n  X-Content-Type-Options: nosniff\n  Content-Security-Policy: frame-ancestors 'none'\n  X-Frame-Options: DENY\n/);
+    expect(headers).toContain("/fonts/*\n  Cache-Control: public, max-age=31536000, immutable");
+    expect(headers).toContain("/images/*\n  Cache-Control: public, max-age=86400, must-revalidate");
+    expect(headers.match(/^\/_astro\/\*$/gm)).toHaveLength(1);
+    expect(headers.match(/^\/\*$/gm)).toHaveLength(1);
+    // build רגיל (בלי PUBLIC_SITE_URL) – בלי HSTS
+    expect(headers).not.toContain("Strict-Transport-Security");
+  });
+
+  it("קישורים פנימיים לעמודים סטטיים עם / בסוף (בלי 307)", () => {
+    const html = readFileSync(findIndexHtml(), "utf-8");
+    expect(html).toContain('href="/privacy/"');
+    expect(html).toContain('href="/accessibility/"');
+    expect(html).not.toMatch(/href="\/(privacy|accessibility)["#?]/);
+  });
+});

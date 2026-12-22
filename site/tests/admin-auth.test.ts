@@ -216,8 +216,29 @@ describe("נתיבים והפניות", () => {
   it("next רק לנתיב פנימי תחת /admin (בלי open redirect)", () => {
     expect(safeNext("/admin/services")).toBe("/admin/services");
     expect(safeNext(null)).toBe("/admin");
-    for (const bad of ["https://evil.example", "//evil.example", "/admin/../x", "/\\evil", "/book", "/admin/login", "/admin?x=1"])
+    for (const bad of [
+      "https://evil.example",
+      "//evil.example",
+      "/admin/../x",
+      "/\\evil",
+      "/book",
+      "/admin/login",
+      "/admin/login?next=/admin/x",
+      "/admin//evil.example",
+      "/admin/%2e%2e/x",
+      "https://evil.example/admin?x=1",
+      "/book?next=/admin",
+    ])
       expect(safeNext(bad), bad).toBe("/admin");
+  });
+
+  it("next שומר את ה-query string (רק תחת /admin), בלי # ועם קידוד תקין", () => {
+    expect(safeNext("/admin?x=1")).toBe("/admin?x=1");
+    expect(safeNext("/admin/appointments?week=2027-01-04&view=day")).toBe("/admin/appointments?week=2027-01-04&view=day");
+    expect(safeNext("/admin/appointments?q=a b#frag")).toBe("/admin/appointments?q=a+b");
+    expect(safeNext("/admin/appointments?")).toBe("/admin/appointments");
+    // ה-query לא יכול להפוך את היעד לכתובת חיצונית
+    expect(safeNext("/admin/x?//evil.example")).toBe("/admin/x?%2F%2Fevil.example=");
   });
 
   it("CSRF: POST רק מאותו מקור", () => {

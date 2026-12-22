@@ -259,7 +259,7 @@ describe("GET /book/done – מסך האישור", () => {
     expect(android).toMatch(/<a class="btn" href="intent:\/\/calendar\.google\.com\/[^"]*;package=com\.google\.android\.calendar;S\.browser_fallback_url=https%3A%2F%2F[^"]*;end"/);
     const ios = (await done(loc, "198.51.100.1", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1")).main;
     expect(ios.indexOf("הוסף ליומן")).toBeLessThan(ios.indexOf("שמור ביומן גוגל"));
-    expect(ios).toContain("ביומן של האייפון אפשר לבחור את יומן הגוגל שלך.");
+    expect(ios).toContain("ביומן של המכשיר אפשר לבחור את יומן הגוגל שלך.");
   });
 
   it("F5: בלי download, ועם שורת עזרה לדפדפנים בתוך אפליקציות", async () => {

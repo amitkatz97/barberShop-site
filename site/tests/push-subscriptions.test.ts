@@ -222,6 +222,30 @@ describe("הגנת ה-middleware על נתיבי F6", () => {
     expect(del.res.status).toBe(403);
   });
 
+  it("הפניה לכניסה שומרת את ה-query string ב-next", async () => {
+    const anon = await run("/admin/appointments?week=2027-01-04&day=2027-01-06");
+    const loc = new URL(anon.res.headers.get("Location")!, ORIGIN);
+    expect(loc.pathname).toBe("/admin/login");
+    expect(loc.searchParams.get("next")).toBe("/admin/appointments?week=2027-01-04&day=2027-01-06");
+  });
+
+  it("כותרות אבטחה על כל תשובה מה-Worker; כותרת שהעמוד הגדיר נשארת", async () => {
+    const pub = await run("/book");
+    expect(pub.next).toHaveBeenCalled();
+    expect(Object.fromEntries(pub.res.headers)).toMatchObject({
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "frame-ancestors 'none'",
+      "x-frame-options": "DENY",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "permissions-policy": "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+    });
+    // בלי PUBLIC_SITE_URL (workers.dev) – בלי HSTS
+    expect(pub.res.headers.has("strict-transport-security")).toBe(false);
+    const admin = await run("/admin/notifications");
+    expect(admin.res.headers.get("referrer-policy")).toBe("same-origin");
+    expect(admin.res.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
   it("עמוד ההתראות בלי סשן → הפניה לכניסה; עם סשן ו-Origin נכון → עובר", async () => {
     const anon = await run("/admin/notifications");
     expect(anon.res.status).toBe(303);

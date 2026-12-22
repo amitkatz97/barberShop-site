@@ -110,7 +110,7 @@ describe("הכפתורים לפי פלטפורמה", () => {
     expect(a[1]!.attrs).toContain('class="btn btn--ghost"');
     expect(a[1]!.attrs).toContain(`href="${web}"`);
     expect(a[1]!.attrs).toContain('target="_blank"');
-    expect(html).toMatch(/<span data-cal-ios-hint>ביומן של האייפון אפשר לבחור את יומן הגוגל שלך\. <\/span>/);
+    expect(html).toMatch(/<span data-cal-ios-hint>ביומן של המכשיר אפשר לבחור את יומן הגוגל שלך\. <\/span>/);
   });
 
   it("מחשב: כמו קודם – גוגל ראשי בחלון חדש, ics משני; ההסבר לאייפון מוסתר", async () => {

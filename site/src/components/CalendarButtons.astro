@@ -8,6 +8,8 @@
  * - אחר (מחשב): כמו קודם – גוגל ראשי, קובץ יומן משני.
  * הזיהוי בשרת לפי User-Agent. סקריפט קטן מתקן שני מקרים שהשרת לא רואה: iPad שמציג את עצמו כ-Mac,
  * ואנדרואיד במצב "אתר למחשב" (navigator.userAgentData).
+ * באנדרואיד, אם קישור ה-intent לא פתח כלום (דפדפן בתוך אפליקציה), אחרי ~1.5 שניות עוברים לקישור בדפדפן
+ * (src/lib/calendar-fallback.ts).
  */
 import { androidIntentUrl, type CalendarPlatform } from "../lib/calendar";
 
@@ -70,11 +72,13 @@ const icsPrimary = !googleUrl || ios;
   }
 </div>
 <p class="field__hint cal-buttons__help" id="ics-help">
-  <span data-cal-ios-hint hidden={!(ios && googleUrl && !cancelled)}>ביומן של האייפון אפשר לבחור את יומן הגוגל שלך. </span>
+  <span data-cal-ios-hint hidden={!(ios && googleUrl && !cancelled)}>ביומן של המכשיר אפשר לבחור את יומן הגוגל שלך. </span>
   לא נפתח? פתח את האתר בספארי או בכרום.
 </p>
 
 <script>
+  import { startIntentFallback } from "../lib/calendar-fallback";
+
   for (const box of document.querySelectorAll<HTMLElement>("[data-cal][data-platform='other']")) {
     const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
     const google = box.querySelector<HTMLAnchorElement>("[data-cal-google]");
@@ -96,6 +100,13 @@ const icsPrimary = !googleUrl || ios;
       box.dataset.platform = "ios";
     }
   }
+
+  document.addEventListener("click", (e) => {
+    const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("[data-cal][data-platform='android'] [data-cal-google]");
+    const web = link?.dataset.web;
+    if (!link || !web || !link.href.startsWith("intent:")) return;
+    startIntentFallback(web, { doc: document, win: window, navigate: (url) => location.assign(url) });
+  });
 </script>
 
 <style>

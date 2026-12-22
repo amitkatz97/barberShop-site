@@ -310,3 +310,11 @@ export async function cancelByShop(db: D1Database, id: number, now: Date): Promi
   if (appt.status !== "booked") return { ok: true, appointment: appt, already: true };
   return { ok: false, reason: "past" };
 }
+
+/**
+ * תצוגת שבוע: איזה יום נפתח מראש. השבוע של היום – היום; שבוע אחר – היום הראשון שיש בו תורים פעילים
+ * (אם אין תורים בכלל – היום הראשון בשבוע).
+ */
+export function weekOpenDate(days: readonly Pick<JournalDay, "date" | "isToday" | "activeCount">[]): string | undefined {
+  return (days.find((d) => d.isToday) ?? days.find((d) => d.activeCount > 0) ?? days[0])?.date;
+}
