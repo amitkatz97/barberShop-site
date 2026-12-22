@@ -180,6 +180,8 @@ curl https://<כתובת workers.dev>/api/health
 
 את הסודות מגדירים בפלטפורמה (`cf` או הדשבורד), ומצהירים עליהם ב-`cloudflare.config.ts` עם `bindings.secret()` רק כשמחברים את השירות. לפיתוח מקומי שמים אותם ב-`site/.dev.vars`, שלא נכנס ל-git.
 
+**סודות שמוגדרים ב-staging (נבדק ב-22.12.2026 ב-API של Cloudflare, לפי השמות בלבד):** `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`, `HASH_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`. ב-production עוד לא הוגדר אף סוד. ראש הצוות הגדיר את שלושת האחרונים מקבצים זמניים, ומחק את הקבצים אחרי ההגדרה. הסיכום לבעלים נמצא ב-`docs/config-summary.md`.
+
 ## התחברות אדמין (F8)
 
 - **מיגרציה:** `0003_admin_sessions.sql` (טבלת `admin_sessions` + אינדקס ייחודי על שם סוג תספורת). תואמת לאחור. CI לא מריץ מיגרציות: להריץ `npm run db:migrate:staging` **לפני** הפריסה.
