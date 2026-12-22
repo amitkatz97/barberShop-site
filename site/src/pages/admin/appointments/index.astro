@@ -18,6 +18,7 @@ import {
   STATUS_TEXT,
   stepDate,
   viewDates,
+  weekOpenDate,
   type JournalAppointmentItem,
 } from "../../../lib/journal";
 import { formatLocalMobile } from "../../../lib/phone";
@@ -42,6 +43,7 @@ const prev = journalUrl({ ...q, date: stepDate(q.view, q.date, -1) });
 const next = journalUrl({ ...q, date: stepDate(q.view, q.date, 1) });
 const todayUrl = journalUrl({ ...q, date: today });
 const showsToday = dates.includes(today);
+const openDate = weekOpenDate(days);
 const rangeTitle = isDay
   ? formatLongDate(q.date)
   : `${formatShortDate(dates[0]!).split(" ")[1]} – ${formatShortDate(dates[6]!).split(" ")[1]}.${dates[6]!.slice(0, 4)}`;
@@ -190,7 +192,7 @@ const statusTag = (a: JournalAppointmentItem) =>
     ) : (
       <div class="jr-week">
         {days.map((d) => (
-          <details class:list={["card", "jr-wday", { "is-today": d.isToday, "is-past": d.isPast }]} open={d.isToday || (!showsToday && d === days[0])}>
+          <details class:list={["card", "jr-wday", { "is-today": d.isToday, "is-past": d.isPast }]} open={d.date === openDate}>
             <summary class="jr-wday__sum">
               <span class="jr-wday__name">
                 {WEEKDAY_NAMES[d.weekday]} {formatShortDate(d.date).split(" ")[1]}

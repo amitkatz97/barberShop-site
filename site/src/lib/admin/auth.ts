@@ -150,12 +150,18 @@ export function isSameOrigin(request: Request, url: URL): boolean {
   return origin !== null && origin === url.origin;
 }
 
-/** לאן לחזור אחרי התחברות: רק נתיב פנימי תחת /admin (מונע open redirect). */
+/**
+ * לאן לחזור אחרי התחברות: רק נתיב פנימי תחת /admin (מונע open redirect), כולל ה-query string.
+ * הנתיב נבדק מול רשימת תווים סגורה (בלי "//", "..", "\\" או קידוד), וה-query מנותח ונכתב מחדש (בלי # ובלי תווים חריגים).
+ */
 export function safeNext(next: string | null | undefined): string {
   if (!next) return "/admin";
-  if (!/^\/admin(\/[A-Za-z0-9\-/]*)?$/.test(next) || next.startsWith("/admin/login") || next.startsWith("/admin/logout"))
+  const q = next.indexOf("?");
+  const path = q === -1 ? next : next.slice(0, q);
+  if (!/^\/admin(\/[A-Za-z0-9\-/]*)?$/.test(path) || path.includes("//") || path.startsWith("/admin/login") || path.startsWith("/admin/logout"))
     return "/admin";
-  return next;
+  const query = q === -1 ? "" : new URLSearchParams(next.slice(q + 1).split("#")[0]).toString();
+  return query ? `${path}?${query}` : path;
 }
 
 export function isAdminPath(pathname: string): boolean {

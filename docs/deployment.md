@@ -266,6 +266,26 @@ curl https://<כתובת workers.dev>/api/health
 - `npm test` מריץ את `tests/purge.test.ts` (לוגיקת הניקוי וה-handler).
 - `tests/build.test.ts` בודק שה-Worker שנבנה כולל את ה-trigger ואת `scheduled`.
 
+## כותרות אבטחה ומטמון
+
+- **מקור אחד:** `site/src/lib/security-headers.ts`.
+  - תשובות מה-Worker (עמודים בשרת, API) מקבלות את הכותרות ב-`src/middleware.ts`. כותרת שהעמוד הגדיר בעצמו נשארת, למשל `Referrer-Policy: same-origin` ב-/my ו-`no-referrer` ב-/book/done.
+  - קבצים סטטיים (עמודים שנבנו מראש, CSS, תמונות, פונטים) מוגשים ב-Workers Static Assets בלי לעבור ב-Worker. לכן הכותרות שלהם נכתבות בבנייה לקובץ `_headers` דרך integration ב-`astro.config.mjs`.
+- **הכותרות:**
+  - `X-Content-Type-Options: nosniff`
+  - `Content-Security-Policy: frame-ancestors 'none'` ו-`X-Frame-Options: DENY`
+  - `Referrer-Policy: strict-origin-when-cross-origin` (ברירת מחדל)
+  - `Permissions-Policy: camera=(), microphone=(), geolocation=(), browsing-topics=()`
+- **HSTS** (`max-age=31536000`, בלי includeSubDomains ובלי preload) נשלח רק כשהבנייה רצה עם `PUBLIC_SITE_URL`, כלומר עם דומיין קבוע. על workers.dev הוא לא נשלח.
+- **עדיין אין CSP מלא לסקריפטים.** באתר יש סקריפטים inline (islands, טופס ההזמנה, כפתורי היומן). מעבר ל-CSP עם hash או nonce הוא משימה נפרדת.
+- **מטמון:**
+  - `/_astro/*` (שמות מגובבים): `public, max-age=31536000, immutable`. את הכלל הזה ה-adapter מוסיף בעצמו.
+  - `/fonts/*`: שנה, immutable. השמות קבועים, ולכן מחליפים פונט רק עם שם קובץ חדש.
+  - `/images/*`: `public, max-age=86400, must-revalidate`. השמות לא מגובבים.
+  - HTML סטטי: ברירת המחדל של Cloudflare (`max-age=0, must-revalidate`).
+  - עמודים אישיים ועמודי ניהול: `private, no-store`.
+- **בדיקה:** `curl -sI <url>/` מול `/images/og.jpg`, `/fonts/...` ו-`/book`.
+
 ## SEO (מצב נוכחי)
 
 - staging לא נסרק: `robots.txt` חוסם הכל, ובכל העמודים יש `noindex`, כל עוד `PUBLIC_SITE_URL` לא מוגדר.

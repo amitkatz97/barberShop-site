@@ -180,7 +180,7 @@ describe("/my/<קוד> – יומן לפי טלפון (F5, החלטת הבעלי
     expect(ics).toBeGreaterThan(-1);
     expect(google).toBeGreaterThan(ics);
     expect(m).toContain("הוסף ליומן");
-    expect(m).toContain("ביומן של האייפון אפשר לבחור את יומן הגוגל שלך.");
+    expect(m).toContain("ביומן של המכשיר אפשר לבחור את יומן הגוגל שלך.");
   });
 });
 
