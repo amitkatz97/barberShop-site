@@ -7,9 +7,10 @@ import { createNotifier, type NotifyEnv } from "./notify";
 import { confirmationSmsText } from "./booking-submit";
 import { purgeOldRateLimits } from "./rate-limit";
 import { D1OutboxSink } from "./notify/outbox";
-import { newBookingMessage, notifyBarber, type BarberMessage, type BarberNotifyDeps, type BarberNotifyResult, type BookingDetails } from "./notify/barber";
+import { cancelledMessage, changedMessage, newBookingMessage, notifyBarber, type BarberMessage, type BarberNotifyDeps, type BarberNotifyResult, type BookingDetails } from "./notify/barber";
 import { WebPushProvider } from "./push/provider";
 import { vapidFromEnv } from "./push/webpush";
+import { purgeStaleDevices } from "./manage";
 
 
 export interface ConfirmationJob {
@@ -39,7 +40,8 @@ export async function sendBookingConfirmation(env: NotifyEnv, job: ConfirmationJ
   }
   if (env.DB) {
     try {
-      await Promise.all([purgeOldOutbox(env.DB), purgeOldRateLimits(env.DB)]);
+      // F10: גם מכשירים שלא היו בשימוש 30 יום (והקשר שלהם לתורים)
+      await Promise.all([purgeOldOutbox(env.DB), purgeOldRateLimits(env.DB), purgeStaleDevices(env.DB, new Date())]);
     } catch {
       console.warn("booking: cleanup failed");
     }
@@ -97,3 +99,31 @@ export async function afterBooking(env: BarberEnv, job: ConfirmationJob & Omit<B
   ]);
 }
 
+
+/* ---------------- F10: ביטול ושינוי על ידי הלקוח ---------------- */
+
+type Appt = { id: number; customerName: string; phone: string; serviceName: string; start: Date };
+
+const details = (a: Appt): BookingDetails => ({
+  appointmentId: a.id,
+  customerName: a.customerName,
+  phone: a.phone,
+  serviceName: a.serviceName,
+  start: a.start,
+});
+
+/** אחרי ביטול של הלקוח: התראה "תור בוטל" לספר (F6). ללקוח לא נשלח כלום. */
+export async function afterCustomerCancel(env: BarberEnv, a: Appt): Promise<void> {
+  await sendBarberNotification(env, cancelledMessage(details(a)));
+}
+
+/**
+ * אחרי שינוי: SMS ללקוח עם היום והשעה החדשים והקישור, באותו פורמט של F4 (כישלון לא משנה את השינוי),
+ * והתראה "תור שונה" לספר עם הקודם והחדש.
+ */
+export async function afterCustomerChange(env: BarberEnv, a: Appt, previousStart: Date, link: string): Promise<void> {
+  await Promise.all([
+    sendBookingConfirmation(env, { appointmentId: a.id, phone: a.phone, start: a.start, link }),
+    sendBarberNotification(env, changedMessage(details(a), previousStart)),
+  ]);
+}

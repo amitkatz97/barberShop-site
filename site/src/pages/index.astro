@@ -4,6 +4,7 @@ import Stage from "../components/Stage.astro";
 import ServicesLive from "../components/ServicesLive.astro";
 import OpeningHours from "../components/OpeningHours.astro";
 import Gallery from "../components/Gallery.astro";
+import AppointmentBannerIsland from "../components/manage/AppointmentBannerIsland.astro";
 import {
   business,
   fullAddress,
@@ -42,6 +43,9 @@ const schema = {
 
 <BaseLayout header="overlay">
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(schema)} />
+
+  <!-- F10: "יש לך תור" – רק במכשיר מזוהה, נטען אחרי הדף (server island, no-store), קבוע מעל התוכן -->
+  <AppointmentBannerIsland server:defer />
 
   <!-- פרק 1: תמונה קבועה + פתיח + "על המספרה" -->
   <Stage label="פתיח" desktop={images.hero} mobile={images.heroMobile} priority>

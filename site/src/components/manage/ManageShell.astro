@@ -1,0 +1,53 @@
+---
+/**
+ * F10a – המעטפת של עמוד ניהול התור: התוצאה של runManagePage → כותרות + תוכן.
+ * לא נמצא / יותר מדי ניסיונות / שגיאה: הודעה + "קבע תור", בלי מידע על תורים אחרים.
+ */
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ManageAppointment from "./ManageAppointment.astro";
+import { retryInText } from "../../lib/admin/auth";
+import type { ManagePageResult } from "../../lib/manage-page";
+
+interface Props {
+  result: Extract<ManagePageResult, { kind: "page" }> | null;
+}
+const { result } = Astro.props;
+const view = result?.view ?? null;
+const problem = result ? result.problem : "failed";
+const title = view ? "ניהול התור" : problem === "rate_limited" ? "יותר מדי ניסיונות" : problem === "failed" ? "משהו השתבש" : "התור לא נמצא";
+---
+
+<BaseLayout title={title} noindex dock={false}>
+  {
+    view ? (
+      <ManageAppointment view={view} />
+    ) : (
+      <div class="page page--form manage">
+        <div class="page__inner">
+          <h1 tabindex="-1" autofocus>
+            {title}
+          </h1>
+          <div class={`msg${problem === "not_found" ? "" : " msg--error"}`} role={problem === "not_found" ? "status" : "alert"}>
+            <span class="msg__icon" aria-hidden="true">
+              {problem === "not_found" ? "i" : "!"}
+            </span>
+            <div class="msg__body">
+              <p>
+                {problem === "rate_limited"
+                  ? `היו יותר מדי ניסיונות מהחיבור הזה. אפשר לנסות שוב ${retryInText(result?.retryAfterSec ?? 60)}.`
+                  : problem === "failed"
+                    ? "לא הצלחנו לטעון את פרטי התור. אפשר לנסות שוב בעוד רגע."
+                    : "הקישור לא תקין, או שהתור לא קיים."}
+              </p>
+            </div>
+          </div>
+          <p>
+            <a class="btn" href="/book">
+              קבע תור <span aria-hidden="true">←</span>
+            </a>
+          </p>
+        </div>
+      </div>
+    )
+  }
+</BaseLayout>

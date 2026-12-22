@@ -1,0 +1,27 @@
+---
+/**
+ * F10 – הפס בדף הבית, כ-server island (server:defer): דף הבית נשאר סטטי ונשמר במטמון,
+ * והפס מגיע בבקשה נפרדת עם העוגייה – private, no-store, כך שתור של לקוח אחד לא יופיע אצל אחר.
+ * בלי עוגייה / מכשיר לא מוכר / אין תור – לא מוצג כלום (כמו מבקר חדש, בלי שגיאה).
+ */
+import AppointmentBanner from "./AppointmentBanner.astro";
+import { getDb } from "../../lib/db";
+import { DEVICE_COOKIE, deviceCookie, isWellFormedDeviceToken, readCookie } from "../../lib/manage-code";
+import { deviceView, type DeviceView } from "../../lib/manage";
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+
+let view: DeviceView | null = null;
+const token = readCookie(Astro.request.headers.get("Cookie"), DEVICE_COOKIE);
+if (isWellFormedDeviceToken(token)) {
+  try {
+    view = await deviceView(getDb(), token, new Date());
+    // העוגייה מתחדשת בכל שימוש (30 יום מהשימוש האחרון)
+    if (view.known) Astro.response.headers.append("Set-Cookie", deviceCookie(token));
+  } catch (err) {
+    console.error("banner island: failed", (err as Error)?.message ?? "unknown error");
+  }
+}
+---
+
+{view && <AppointmentBanner view={view} floating />}

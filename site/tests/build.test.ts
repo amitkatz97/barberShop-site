@@ -97,8 +97,9 @@ describe("staging לא נסרק", () => {
     expect(robots).toContain("Disallow: /");
   });
 
-  it("כל עמודי ה-placeholder נבנו", () => {
-    for (const p of ["my", "accessibility", "privacy"]) {
+  it("העמודים הסטטיים נבנו; /my רץ בשרת (F10: מידע אישי, no-store)", () => {
+    expect(existsSync(join(clientDir, "my", "index.html"))).toBe(false);
+    for (const p of ["accessibility", "privacy"]) {
       expect(existsSync(join(clientDir, p, "index.html")), p).toBe(true);
     }
   });
@@ -131,8 +132,8 @@ describe("אזור הניהול לא נבנה כקבצים סטטיים", () => 
 
 describe("מערכת העיצוב (docs/design.md)", () => {
   const html = readFileSync(findIndexHtml(), "utf-8");
-  // דף טופס (design.md 5.2). /book ו-/book/done רצים בשרת ונבדקים ב-booking-render / booking-done
-  const book = readFileSync(join(clientDir, "my", "index.html"), "utf-8");
+  // עמוד פנימי עם כותרת אטומה. /book, /book/done ו-/my רצים בשרת ונבדקים ב-booking-render / my-pages
+  const book = readFileSync(join(clientDir, "privacy", "index.html"), "utf-8");
   const astroDir = join(clientDir, "_astro");
   const css = readdirSync(astroDir)
     .filter((f) => f.endsWith(".css"))
@@ -167,7 +168,6 @@ describe("מערכת העיצוב (docs/design.md)", () => {
 
   it("כפתור צף בדף הבית, ולא בעמוד ההזמנה", () => {
     expect(html).toContain('class="dock"');
-    expect(book).not.toContain('class="dock"');
     expect(existsSync(join(clientDir, "design-preview")), "design-preview נמחק").toBe(false);
   });
 
@@ -178,7 +178,7 @@ describe("מערכת העיצוב (docs/design.md)", () => {
     expect(html).toContain("IntersectionObserver");
     expect(html).toContain("data-header-overlay");
     expect(header(book)).toMatch(/class="[^"]*site-header--solid/);
-    for (const p of ["my", "accessibility", "privacy"]) {
+    for (const p of ["accessibility", "privacy"]) {
       expect(readFileSync(join(clientDir, p, "index.html"), "utf-8"), p).not.toContain("IntersectionObserver");
     }
   });
