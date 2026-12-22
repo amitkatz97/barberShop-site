@@ -55,10 +55,12 @@ async function post(fields: Record<string, string>, headers: Record<string, stri
   return { res, html, main: main(html) };
 }
 
-async function done(path: string, ip = "198.51.100.1") {
+async function done(path: string, ip = "198.51.100.1", ua?: string) {
   const { default: Page } = await import("../src/pages/book/done.astro");
   const c = await AstroContainer.create();
-  const res = await c.renderToResponse(Page, { request: new Request(`${ORIGIN}${path}`, { headers: { "CF-Connecting-IP": ip } }) });
+  const headers: Record<string, string> = { "CF-Connecting-IP": ip };
+  if (ua) headers["User-Agent"] = ua;
+  const res = await c.renderToResponse(Page, { request: new Request(`${ORIGIN}${path}`, { headers }) });
   const html = await res.text();
   return { res, html, main: main(html) };
 }
@@ -236,8 +238,9 @@ describe("GET /book/done – מסך האישור", () => {
     const { res: p } = await post(valid);
     const loc = p.headers.get("location")!;
     const code = loc.split("=")[1]!;
-    const { main } = await done(loc);
-    const g = /<a class="btn" href="([^"]+)" target="_blank" rel="noopener noreferrer">\s*שמור ביומן גוגל<span class="visually-hidden"> \(נפתח בחלון חדש\)<\/span>/.exec(main);
+    const main = (await done(loc)).main.replace(/ data-astro-cid-\w+/g, "");
+    // מחשב (בלי User-Agent של טלפון): גוגל ראשי בחלון חדש, קובץ יומן משני. אנדרואיד / אייפון – calendar-buttons.test.ts
+    const g = /<a class="btn" href="([^"]+)" target="_blank" rel="noopener noreferrer"[^>]*>\s*שמור ביומן גוגל\s*<span class="visually-hidden"[^>]*> \(נפתח בחלון חדש\)<\/span>/.exec(main);
     expect(g).toBeTruthy();
     const gUrl = new URL(g![1]!.replace(/&amp;/g, "&"));
     expect(gUrl.hostname).toBe("calendar.google.com");
@@ -245,14 +248,25 @@ describe("GET /book/done – מסך האישור", () => {
     expect(gUrl.searchParams.get("text")).toBe("תספורת מלאה – קובי טולדנו עיצוב שיער");
     expect(gUrl.searchParams.get("details")).toContain(`${ORIGIN}/my/${code}`);
     expect(gUrl.toString()).not.toMatch(/ישראל|0501234567|972501234567/);
-    expect(main).toMatch(new RegExp(`<a class="btn btn--ghost" href="/book/calendar.ics\\?code=${code}" aria-describedby="ics-help">\\s*הורד קובץ יומן <bdi dir="ltr">\\(iPhone / Outlook\\)</bdi>`));
+    expect(main).toMatch(new RegExp(`<a class="btn btn--ghost" href="/book/calendar.ics\\?code=${code}" aria-describedby="ics-help" data-cal-ics>`));
+    expect(main).toMatch(/<span data-cal-ics-label>הורד קובץ יומן<\/span> <bdi dir="ltr" data-cal-ics-devices>\(iPhone \/ Outlook\)<\/bdi>/);
+  });
+
+  it("F5 לפי טלפון: אנדרואיד – intent לאפליקציית יומן גוגל; אייפון – 'הוסף ליומן' ראשון", async () => {
+    const { res: p } = await post(valid);
+    const loc = p.headers.get("location")!;
+    const android = (await done(loc, "198.51.100.1", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")).main;
+    expect(android).toMatch(/<a class="btn" href="intent:\/\/calendar\.google\.com\/[^"]*;package=com\.google\.android\.calendar;S\.browser_fallback_url=https%3A%2F%2F[^"]*;end"/);
+    const ios = (await done(loc, "198.51.100.1", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1")).main;
+    expect(ios.indexOf("הוסף ליומן")).toBeLessThan(ios.indexOf("שמור ביומן גוגל"));
+    expect(ios).toContain("ביומן של האייפון אפשר לבחור את יומן הגוגל שלך.");
   });
 
   it("F5: בלי download, ועם שורת עזרה לדפדפנים בתוך אפליקציות", async () => {
     const { res: p } = await post(valid);
-    const { main } = await done(p.headers.get("location")!);
+    const main = (await done(p.headers.get("location")!)).main.replace(/ data-astro-cid-\w+/g, "");
     expect(main).not.toMatch(/calendar\.ics[^>]*download/);
-    expect(main).toContain('<p class="field__hint booking-done__ics-help" id="ics-help">לא נפתח? פתח את האתר בספארי או בכרום.</p>');
+    expect(main).toMatch(/<p class="field__hint cal-buttons__help" id="ics-help">[\s\S]*לא נפתח\? פתח את האתר בספארי או בכרום\.\s*<\/p>/);
   });
 
   it("קוד שגוי / חסר / תור מבוטל: 404 'התור לא נמצא', בלי מידע", async () => {

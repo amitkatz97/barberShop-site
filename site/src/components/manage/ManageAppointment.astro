@@ -8,6 +8,8 @@
 import { fullAddress } from "../../config/business";
 import { DAY_STATUS_TEXT, spokenDate } from "../../lib/booking";
 import { LOCKED_TEXT, shopContact, type ManageView } from "../../lib/manage-page";
+import CalendarButtons from "../CalendarButtons.astro";
+import { calendarPlatform } from "../../lib/calendar";
 import { formatLocalTime, localDateOf, WEEKDAY_NAMES, weekdayOf } from "../../lib/time";
 
 interface Props {
@@ -15,6 +17,7 @@ interface Props {
 }
 const { view } = Astro.props;
 const { appt, state, basePath, action, done, error, change } = view;
+const platform = calendarPlatform(Astro.request.headers.get("User-Agent"));
 const date = localDateOf(appt.start);
 const timeRange = `${formatLocalTime(appt.start)}–${formatLocalTime(appt.end)}`;
 const whenShort = `ביום ${WEEKDAY_NAMES[weekdayOf(date)]} ב-${formatLocalTime(appt.start)}`;
@@ -307,19 +310,7 @@ const isCancelled = state === "cancelled" || state === "cancelled_by_shop";
           </h2>
           {done === "changed" && <p>אם שמרת את התור הקודם ביומן, מחק אותו.</p>}
           {isCancelled && <p>אם שמרת את התור ביומן גוגל, מחק אותו.</p>}
-          <div class="actions">
-            {view.googleUrl && (
-              <a class="btn" href={view.googleUrl} target="_blank" rel="noopener noreferrer">
-                שמור ביומן גוגל<span class="visually-hidden"> (נפתח בחלון חדש)</span>
-              </a>
-            )}
-            <a class={view.googleUrl ? "btn btn--ghost" : "btn"} href={view.icsUrl} aria-describedby="ics-help">
-              {isCancelled ? "הורד קובץ ביטול ליומן" : "הורד קובץ יומן"} <bdi dir="ltr">(iPhone / Outlook)</bdi>
-            </a>
-          </div>
-          <p class="field__hint" id="ics-help">
-            לא נפתח? פתח את האתר בספארי או בכרום.
-          </p>
+          <CalendarButtons googleUrl={view.googleUrl} icsUrl={view.icsUrl} platform={platform} cancelled={isCancelled} />
         </section>
       )
     }

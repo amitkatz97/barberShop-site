@@ -50,6 +50,43 @@ export function googleCalendarUrl(e: CalendarEvent): string {
   return `https://calendar.google.com/calendar/render?${q}`;
 }
 
+/* ---------------- פלטפורמה: אפליקציה קודם, דפדפן כגיבוי (הבעלים, 22.12.2026) ---------------- */
+
+export type CalendarPlatform = "android" | "ios" | "other";
+
+/**
+ * לפי User-Agent (בשרת). iPadOS מציג את עצמו כ-Mac – זה מתוקן בדפדפן (סקריפט קטן ב-CalendarButtons).
+ * אנדרואיד: "Android" ב-UA. ‏iOS: ‏iPhone / iPad / iPod.
+ */
+export function calendarPlatform(userAgent: string | null | undefined): CalendarPlatform {
+  const ua = userAgent ?? "";
+  if (/Android/i.test(ua)) return "android";
+  if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
+  return "other";
+}
+
+export const GOOGLE_CALENDAR_ANDROID_PACKAGE = "com.google.android.calendar";
+
+/**
+ * אנדרואיד (Chrome): intent: שמנסה לפתוח את אותו קישור באפליקציית יומן גוגל, ואם היא לא מותקנת
+ * או לא מטפלת בקישור – Chrome עובר ל-S.browser_fallback_url (אותו קישור בדפדפן).
+ * developer.chrome.com/docs/android/intents. ניסיון בלבד: גוגל לא מתעדת קישור "אירוע חדש" לאפליקציה.
+ */
+export function androidIntentUrl(webUrl: string): string {
+  const u = new URL(webUrl);
+  if (u.protocol !== "https:") throw new Error("androidIntentUrl: https only");
+  return (
+    `intent://${u.host}${u.pathname}${u.search}` +
+    `#Intent;scheme=https;package=${GOOGLE_CALENDAR_ANDROID_PACKAGE};` +
+    `S.browser_fallback_url=${encodeURIComponent(webUrl)};end`
+  );
+}
+
+/** הקישור לכפתור "שמור ביומן גוגל" לפי הפלטפורמה */
+export function googleCalendarHref(webUrl: string, platform: CalendarPlatform): string {
+  return platform === "android" ? androidIntentUrl(webUrl) : webUrl;
+}
+
 /* ---------------- קובץ יומן (RFC 5545) ---------------- */
 
 /** TEXT לפי RFC 5545 3.3.11: \ ; , ושורה חדשה. */
