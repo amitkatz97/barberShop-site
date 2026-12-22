@@ -2,6 +2,34 @@
 
 רשומות חדשות נכתבות למעלה.
 
+## 2026-12-22 | מצב: review | דרישה: הקשחה לפני עלייה (F1, F5, F9) | ענף/סביבה: chore/prelaunch-hardening (c427d67, בסיס 1cad234), build + astro preview מקומי
+
+| קריטריון | תוצאה (עבר / נכשל) | הערה |
+|---|---|---|
+| npm test / npm run check | עבר | 28 קבצים, 500 בדיקות; 0 שגיאות, 0 אזהרות |
+| כותרות אבטחה בדפים דינמיים (middleware) | עבר | nosniff, frame-ancestors 'none', X-Frame-Options DENY, Referrer-Policy, Permissions-Policy על /, /book, /my, /my/<code>, /admin/login, 303 של /admin, ics. כל כותרת מופיעה פעם אחת, בלי כפילויות מול secure() של האדמין |
+| Referrer-Policy מחמיר לכל דף נשמר | עבר | same-origin ב-/my, /my/<code>, /admin; no-referrer ב-/book/calendar.ics. ה-middleware לא דורס |
+| כותרות בקבצים סטטיים ובדפים prerendered (_headers) | עבר | /privacy/, /accessibility/, /robots.txt, /admin-sw.js, /fonts, /images, /_astro מקבלים את אותו סט |
+| _headers בלי כללים כפולים או סותרים | עבר | אין Cache-Control ב-/*; /fonts/* immutable לשנה; /images/* 86400 must-revalidate; /_astro/* של האדפטר נשאר פעם אחת ונכון |
+| HSTS רק עם PUBLIC_SITE_URL | עבר | build עם כתובת: max-age=31536000 ב-_headers וב-middleware. build בלי: אין HSTS בשניהם (נבדק ב-preview). ה-build האחרון נעשה בלי כתובת |
+| Server islands נשארים no-store | עבר | ServicesLive: no-store; AppointmentBannerIsland: private, no-store |
+| X-Frame-Options / frame-ancestors לא שוברים כלום | עבר | אין iframe ב-src |
+| קישורי הפוטר עם / בסוף | עבר | /privacy/ ו-/accessibility/ מחזירים 200 בלי הפניה (בלי / יש 307) |
+| F9: next שומר את ה-query | עבר | /admin/appointments?view=week&date=2026-12-28 הופך ל-next=%2Fadmin%2Fappointments%3Fview%3Dweek%26date%3D2026-12-28 |
+| F9: safeNext חוסם open redirect | עבר | 24 ניסיונות עקיפה נשארו כולם על /admin במקור שלנו: //evil, /\evil, /admin//evil, %2F%2F, /admin/%2F%2F, /admin/../.., .%2e, ‎/admin@evil, https://evil, javascript:, שורה חדשה בנתיב, CRLF ב-query (מקודד ל-%0D%0A), ?next=//evil (מקודד), #frag (נזרק), /admin/login?next= (נחסם), /ADMIN, /administrator |
+| תצוגת שבוע: איזה יום פתוח | עבר (בדיקת קוד ובדיקות יחידה) | היום, אחרת היום הראשון עם תורים פעילים, אחרת היום הראשון. 6 בדיקות יחידה. לא נבדק בדפדפן כי אין התחברות לאדמין |
+| F5: טקסט ל-iPad | עבר | "ביומן של המכשיר אפשר לבחור את יומן הגוגל שלך." |
+| F5: גיבוי לקישור intent באנדרואיד | עבר (סימולציה) | אפליקציה נפתחה (blur): אין ניווט. Chrome עבר לבד לגיבוי (pagehide): אין ניווט כפול. דף הוסתר וחזר: אין ניווט. כלום לא קרה: ניווט אחד לקישור הרגיל. בכל המקרים כל המאזינים הוסרו. במכשיר אנדרואיד אמיתי ובדפדפן של וואטסאפ עדיין לא נבדק |
+
+### כישלונות
+אין.
+
+הערות (לא חוסמות):
+- **לחיצה כפולה מהירה על "שמור ביומן גוגל"** באנדרואיד, בדפדפן שלא פותח כלום: נוצרות שתי המתנות ו-location.assign נקרא פעמיים לאותה כתובת. התוצאה בפועל היא ניווט אחד, כי הכתובת זהה. הצעה: לבטל את ההמתנה הקודמת לפני שמתחילים חדשה (calendar-fallback / CalendarButtons.astro).
+- **frame-ancestors** נשלח ככותרת CSP נפרדת. אם בעתיד יוסיפו CSP מלא, צריך לאחד אותו לכותרת אחת, אחרת הדפדפן יפעיל את שתיהן.
+
+**סיכום:** מאושר
+
 ## 2026-12-22 | מצב: release-test | דרישה: F1–F10 + דרישות לא פונקציונליות | ענף/סביבה: staging ‏https://kobi-toledano-site-staging.amitkatz97.workers.dev (סשן a9afa45) | Chromium (Playwright) ‏360/390/1280, ‏fetch, ‏axe-core 4.14.1
 | קריטריון | תוצאה | הערה |
 |---|---|---|
