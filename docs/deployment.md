@@ -270,3 +270,15 @@ curl https://<כתובת workers.dev>/api/health
 
 ### סודות staging לאדמין (2026-12-21)
 הוגדרו ב-Worker `kobi-toledano-site-staging` דרך ה-API של Cloudflare: `ADMIN_PASSWORD_HASH` (PBKDF2, 30k איטרציות), `ADMIN_SESSION_SECRET` (48 בתים אקראיים). הסיסמה נוצרה אקראית ונמסרה לבעלים בקובץ; היא לא נשמרה בריפו או בסשן. ל-production ייווצרו ערכים חדשים בשער 3.
+
+## נתוני הדגמה ב-staging (22.12.2026)
+
+לבקשת הבעלים נוספו ל-D1 של staging תורים פיקטיביים (13.12.2026–5.1.2027), כדי שהאתר והיומן ייראו כמו אתר פעיל. שמות בדויים, וטלפונים בטווח פיקטיבי `+97250000xxxx` (לא נשלחו אליהם SMS או התראות – הוכנסו ישירות למסד). שני התורים שהבעלים קבע בעצמו לא נגעו.
+
+הסרה (לפני release-test או בכל זמן):
+
+```sql
+DELETE FROM appointments WHERE customer_phone LIKE '+97250000%';
+```
+
+ב-production לא מכניסים נתוני הדגמה.
