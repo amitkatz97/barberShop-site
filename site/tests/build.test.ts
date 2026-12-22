@@ -233,7 +233,7 @@ describe("מדיניות פרטיות ותחזוקה", () => {
   it("ה-Worker שנבנה כולל Cron יומי ו-handler של scheduled לצד fetch", () => {
     const workerDir = join(clientDir, "..");
     const cfg = JSON.parse(readFileSync(join(workerDir, "worker.config.json"), "utf-8"));
-    expect(cfg.triggers).toEqual([{ type: "scheduled", schedule: "17 1 * * *" }]);
+    expect(cfg.triggers).toEqual([{ type: "scheduled", schedule: "17 * * * *" }]);
     const entry = readFileSync(join(workerDir, "bundle", "entry.mjs"), "utf-8");
     expect(entry).toMatch(/scheduled\(controller, env, ctx\)/);
     expect(entry).toContain("runDailyPurge");

@@ -245,18 +245,19 @@ curl https://<כתובת workers.dev>/api/health
 
 מדיניות הפרטיות (/privacy) מתחייבת שהמידע הזמני יימחק גם כשאין פעילות באתר. לכן ל-Worker יש Cron Trigger יומי (חינמי, גם במסלול Free):
 
-- **הגדרה:** ב-`site/cloudflare.config.ts`: `entrypoint: "./src/worker.ts"` ו-`triggers.scheduled({ schedule: "17 1 * * *" })`. הקובץ `src/worker.ts` מעביר את `fetch` של Astro כמו שהוא, ומוסיף `scheduled` שמריץ את `runDailyPurge` (`src/lib/purge.ts`).
+- **תדירות:** כל שעה בדקה 17 (כדי שמחיקה "אחרי 24 שעות" תתקיים בפועל תוך שעה לכל היותר).
+- **הגדרה:** ב-`site/cloudflare.config.ts`: `entrypoint: "./src/worker.ts"` ו-`triggers.scheduled({ schedule: "17 * * * *" })`. הקובץ `src/worker.ts` מעביר את `fetch` של Astro כמו שהוא, ומוסיף `scheduled` שמריץ את `runDailyPurge` (`src/lib/purge.ts`).
 - **שעה:** Cron רץ ב-UTC. ‏01:17 UTC הוא 03:17 שעון ישראל בחורף ו-04:17 בקיץ. בשני המקרים זו שעה שקטה.
 - **מה נמחק (פקודה אחת ב-batch):**
   - `verification_codes`, `rate_limits` ו-`notification_outbox` בני יותר מ-24 שעות.
   - מכשירים (`devices`) שלא היו בשימוש 30 יום, יחד עם `device_appointments` שלהם.
   - `admin_sessions` שפג תוקפם.
   - התורים עצמם לא נמחקים.
-- **לוג:** שורה אחת עם מספרים בלבד, בלי פרטים אישיים, למשל `cron purge (17 1 * * *): {"verificationCodes":0,...}`.
+- **לוג:** שורה אחת עם מספרים בלבד, בלי פרטים אישיים, למשל `cron purge (17 * * * *): {"verificationCodes":0,...}`.
 - **הניקוי בזמן פעילות נשאר** (אחרי קביעת תור ושליחת או אימות קוד). ה-Cron רק מבטיח שהניקוי יקרה גם בלי פעילות.
 
 **אימות ב-staging אחרי פריסה:**
-1. Dashboard → Workers & Pages → `kobi-toledano-site-staging` → Settings → Trigger Events. אמורה להופיע Cron Trigger אחת: `17 1 * * *`. אם היא חסרה, `cf workers triggers deploy` מחיל את ה-triggers מההגדרה.
+1. Dashboard → Workers & Pages → `kobi-toledano-site-staging` → Settings → Trigger Events. אמורה להופיע Cron Trigger אחת: `17 * * * *`. אם היא חסרה, `cf workers triggers deploy` מחיל את ה-triggers מההגדרה.
 2. באותו מסך אפשר לראות את הריצות האחרונות (Past Cron Events). אחרי 01:17 UTC הראשון אמורה להופיע ריצה בסטטוס Success.
 3. בלשונית Logs/Observability של ה-Worker: חפשו `cron purge` ובדקו שיש שורה עם מספרים, ושאין `cron purge failed`.
 4. אימות ישיר (אופציונלי): מכניסים ל-D1 של staging שורת `rate_limits` עם `window_start` ישן (למשל `2020-01-01T00:00:00Z`), ומוודאים שאחרי הריצה הבאה היא נמחקה.

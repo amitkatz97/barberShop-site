@@ -78,13 +78,13 @@ describe("נקודת הכניסה של ה-Worker", () => {
     seed();
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const pending: Promise<unknown>[] = [];
-    await worker.scheduled({ cron: "17 1 * * *", scheduledTime: NOW.getTime(), noRetry() {} } as ScheduledController, { DB: d1 }, {
+    await worker.scheduled({ cron: "17 * * * *", scheduledTime: NOW.getTime(), noRetry() {} } as ScheduledController, { DB: d1 }, {
       waitUntil: (p: Promise<unknown>) => pending.push(p),
       passThroughOnException() {},
     } as unknown as ExecutionContext);
     await Promise.all(pending);
     expect(count("verification_codes")).toBe(1);
-    expect(log.mock.calls.flat().join(" ")).toMatch(/^cron purge \(17 1 \* \* \*\): \{"verificationCodes":1,/);
+    expect(log.mock.calls.flat().join(" ")).toMatch(/^cron purge \(17 \* \* \* \*\): \{"verificationCodes":1,/);
     log.mockRestore();
   });
 
@@ -100,6 +100,6 @@ describe("נקודת הכניסה של ה-Worker", () => {
   it("ההגדרה: entrypoint = src/worker.ts ו-Cron יומי ב-01:17 UTC (03:17 שעון ישראל בחורף, 04:17 בקיץ)", () => {
     const cfg = readFileSync(join(import.meta.dirname, "..", "cloudflare.config.ts"), "utf-8");
     expect(cfg).toContain('entrypoint: "./src/worker.ts"');
-    expect(cfg).toContain('triggers.scheduled({ schedule: "17 1 * * *" })');
+    expect(cfg).toContain('triggers.scheduled({ schedule: "17 * * * *" })');
   });
 });

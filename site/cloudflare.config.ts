@@ -21,11 +21,11 @@ export default defineConfig((ctx) => {
       name: isLive ? "kobi-toledano-site" : "kobi-toledano-site-staging",
       compatibilityDate: "2026-12-01",
       compatibilityFlags: ["nodejs_compat"],
-      // Astro מטפל בבקשות כרגיל; src/worker.ts מוסיף ניקוי יומי (scheduled) – ראו src/lib/purge.ts
+      // Astro מטפל בבקשות כרגיל; src/worker.ts מוסיף ניקוי תקופתי (scheduled) – ראו src/lib/purge.ts
       entrypoint: "./src/worker.ts",
-      // ניקוי יומי ב-01:17 UTC (Cron רץ ב-UTC): 03:17 שעון ישראל בחורף, 04:17 בקיץ – שעה שקטה בשני המקרים.
+      // ניקוי כל שעה בדקה 17 (Cron רץ ב-UTC), כדי שמחיקה "אחרי 24 שעות" (/privacy) תתקיים תוך שעה לכל היותר.
       // מדיניות הפרטיות מתחייבת: קודים, מונים ועותקי הודעות – 24 שעות; מכשירים – 30 יום בלי שימוש.
-      triggers: [triggers.scheduled({ schedule: "17 1 * * *" })],
+      triggers: [triggers.scheduled({ schedule: "17 * * * *" })],
       observability: { enabled: true },
       env: {
         // מסד הנתונים. המזהים ב-d1-databases.json (לא סודיים).
