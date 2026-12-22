@@ -64,10 +64,11 @@ async function seed(date: string, min: number, opts: { status?: string; name?: s
   return { code, id };
 }
 
-type Init = { method?: string; body?: Record<string, string>; cookie?: string; ip?: string; origin?: string | null };
+type Init = { method?: string; body?: Record<string, string>; cookie?: string; ip?: string; origin?: string | null; ua?: string };
 function req(path: string, init: Init = {}) {
   const headers: Record<string, string> = { "CF-Connecting-IP": init.ip ?? "198.51.100.1" };
   if (init.cookie) headers.Cookie = init.cookie;
+  if (init.ua) headers["User-Agent"] = init.ua;
   if (init.method === "POST") {
     headers["Content-Type"] = "application/x-www-form-urlencoded";
     if (init.origin !== null) headers.Origin = init.origin ?? ORIGIN;
@@ -161,6 +162,25 @@ describe("/my/<קוד> – צפייה", () => {
     expect(m).toContain("התור כבר עבר");
     expect(m).not.toContain("?action=");
     expect(m).not.toContain("calendar.ics");
+  });
+});
+
+describe("/my/<קוד> – יומן לפי טלפון (F5, החלטת הבעלים 22.12.2026)", () => {
+  it("אנדרואיד: 'שמור ביומן גוגל' הוא intent לאפליקציה עם חזרה לדפדפן", async () => {
+    const { code } = await seed("2026-12-22", 10 * 60);
+    const { main: m } = await my(code, "", { ua: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36" });
+    expect(m).toMatch(/<a class="btn" href="intent:\/\/calendar\.google\.com\/calendar\/render\?[^"]*#Intent;scheme=https;package=com\.google\.android\.calendar;S\.browser_fallback_url=https%3A%2F%2Fcalendar\.google\.com[^"]*;end"/);
+  });
+
+  it("אייפון: 'הוסף ליומן' ראשון וראשי + ההסבר; גוגל משני", async () => {
+    const { code } = await seed("2026-12-22", 10 * 60);
+    const { main: m } = await my(code, "", { ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1" });
+    const ics = m.indexOf(`<a class="btn" href="/book/calendar.ics?code=${code}"`);
+    const google = m.indexOf('<a class="btn btn--ghost" href="https://calendar.google.com');
+    expect(ics).toBeGreaterThan(-1);
+    expect(google).toBeGreaterThan(ics);
+    expect(m).toContain("הוסף ליומן");
+    expect(m).toContain("ביומן של האייפון אפשר לבחור את יומן הגוגל שלך.");
   });
 });
 

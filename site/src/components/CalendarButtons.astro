@@ -1,0 +1,102 @@
+---
+/**
+ * F5 – כפתורי השמירה ביומן, לפי הפלטפורמה (החלטת הבעלים 22.12.2026, docs/decisions.md):
+ * - אנדרואיד: "שמור ביומן גוגל" הוא intent: שמנסה קודם את אפליקציית יומן גוגל, ואם אין – אותו קישור בדפדפן.
+ *   בלי target="_blank": Chrome פותח אפליקציה רק מניווט רגיל שהמשתמש לחץ עליו.
+ * - אייפון: אפליקציית יומן גוגל לא מקבלת אירוע מוכן מהאתר. לכן "הוסף ליומן" (קובץ ics שנפתח ביומן של האייפון,
+ *   ושם אפשר לבחור את יומן הגוגל) ראשון וראשי, ו"שמור ביומן גוגל" משני (בדפדפן).
+ * - אחר (מחשב): כמו קודם – גוגל ראשי, קובץ יומן משני.
+ * הזיהוי בשרת לפי User-Agent. סקריפט קטן מתקן שני מקרים שהשרת לא רואה: iPad שמציג את עצמו כ-Mac,
+ * ואנדרואיד במצב "אתר למחשב" (navigator.userAgentData).
+ */
+import { androidIntentUrl, type CalendarPlatform } from "../lib/calendar";
+
+interface Props {
+  /** קישור התבנית של יומן גוגל (https). null – אין כפתור גוגל (למשל תור שבוטל) */
+  googleUrl: string | null;
+  icsUrl: string;
+  platform: CalendarPlatform;
+  /** קובץ ביטול (F10) במקום אירוע */
+  cancelled?: boolean;
+  class?: string;
+}
+const { googleUrl, icsUrl, platform, cancelled = false, class: extra } = Astro.props;
+const intent = googleUrl ? androidIntentUrl(googleUrl) : null;
+const ios = platform === "ios";
+const android = platform === "android";
+const icsLabel = cancelled ? "הורד קובץ ביטול ליומן" : ios ? "הוסף ליומן" : "הורד קובץ יומן";
+const icsPrimary = !googleUrl || ios;
+---
+
+<div class:list={["actions cal-buttons", extra]} data-cal data-platform={platform}>
+  {/* באייפון קובץ היומן ראשון – גם בסדר המקלדת, לא רק במראה */}
+  {
+    ios && (
+      <a class="btn" href={icsUrl} aria-describedby="ics-help" data-cal-ics>
+        <span data-cal-ics-label>{icsLabel}</span>
+      </a>
+    )
+  }
+  {
+    googleUrl && (
+      <a
+        class:list={["btn", { "btn--ghost": ios }]}
+        href={android ? intent : googleUrl}
+        target={android ? undefined : "_blank"}
+        rel="noopener noreferrer"
+        data-cal-google
+        data-intent={intent}
+        data-web={googleUrl}
+      >
+        שמור ביומן גוגל
+        {!android && <span class="visually-hidden" data-cal-newwin> (נפתח בחלון חדש)</span>}
+      </a>
+    )
+  }
+  {
+    !ios && (
+      <a class:list={["btn", { "btn--ghost": !icsPrimary }]} href={icsUrl} aria-describedby="ics-help" data-cal-ics>
+        <span data-cal-ics-label>{icsLabel}</span> <bdi dir="ltr" data-cal-ics-devices>(iPhone / Outlook)</bdi>
+      </a>
+    )
+  }
+</div>
+<p class="field__hint cal-buttons__help" id="ics-help">
+  <span data-cal-ios-hint hidden={!(ios && googleUrl && !cancelled)}>ביומן של האייפון אפשר לבחור את יומן הגוגל שלך. </span>
+  לא נפתח? פתח את האתר בספארי או בכרום.
+</p>
+
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>("[data-cal][data-platform='other']")) {
+    const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+    const google = box.querySelector<HTMLAnchorElement>("[data-cal-google]");
+    const ics = box.querySelector<HTMLAnchorElement>("[data-cal-ics]");
+    if (nav.userAgentData?.platform === "Android" && google?.dataset.intent) {
+      google.href = google.dataset.intent;
+      google.removeAttribute("target");
+      google.querySelector("[data-cal-newwin]")?.remove();
+      box.dataset.platform = "android";
+    } else if (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && google && ics) {
+      // iPadOS
+      google.classList.add("btn--ghost");
+      ics.classList.remove("btn--ghost");
+      const label = ics.querySelector("[data-cal-ics-label]");
+      if (label && label.textContent === "הורד קובץ יומן") label.textContent = "הוסף ליומן";
+      ics.querySelector("[data-cal-ics-devices]")?.remove();
+      box.insertBefore(ics, box.firstChild);
+      document.querySelector<HTMLElement>("[data-cal-ios-hint]")?.removeAttribute("hidden");
+      box.dataset.platform = "ios";
+    }
+  }
+</script>
+
+<style>
+  .cal-buttons {
+    margin-bottom: var(--sp-2);
+  }
+  @media (max-width: 47.99rem) {
+    .cal-buttons .btn {
+      width: 100%;
+    }
+  }
+</style>

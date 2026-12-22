@@ -15,7 +15,8 @@ import { spokenDate } from "../../lib/booking";
 import { retryInText } from "../../lib/admin/auth";
 import { manageUrl, type ManagedAppointment } from "../../lib/manage-code";
 import { lookupActiveAppointment } from "../../lib/confirmation";
-import { googleCalendarUrl } from "../../lib/calendar";
+import { calendarPlatform, googleCalendarUrl } from "../../lib/calendar";
+import CalendarButtons from "../../components/CalendarButtons.astro";
 import { formatLocalTime, localDateOf, WEEKDAY_NAMES, weekdayOf } from "../../lib/time";
 
 export const prerender = false;
@@ -55,6 +56,7 @@ const googleUrl =
     ? googleCalendarUrl({ serviceName: appt.service_name, start, end: new Date(appt.ends_at), link })
     : null;
 const icsUrl = code ? `/book/calendar.ics?code=${encodeURIComponent(code)}` : null;
+const platform = calendarPlatform(Astro.request.headers.get("User-Agent"));
 ---
 
 <BaseLayout title={appt ? "התור נקבע" : "התור לא נמצא"} noindex dock={false}>
@@ -99,16 +101,8 @@ const icsUrl = code ? `/book/calendar.ics?code=${encodeURIComponent(code)}` : nu
             </dl>
 
             {/* F5: שמירה ביומן, בלי התחברות */}
-            <div class="actions booking-done__calendar">
-              <a class="btn" href={googleUrl} target="_blank" rel="noopener noreferrer">
-                שמור ביומן גוגל<span class="visually-hidden"> (נפתח בחלון חדש)</span>
-              </a>
-              <a class="btn btn--ghost" href={icsUrl} aria-describedby="ics-help">
-                הורד קובץ יומן <bdi dir="ltr">(iPhone / Outlook)</bdi>
-              </a>
-            </div>
-            {/* דפדפנים בתוך אפליקציות (אינסטגרם, וואטסאפ) לא תמיד פותחים קובץ יומן */}
-            <p class="field__hint booking-done__ics-help" id="ics-help">לא נפתח? פתח את האתר בספארי או בכרום.</p>
+            {/* לפי הפלטפורמה: אנדרואיד – אפליקציית יומן גוגל קודם; אייפון – "הוסף ליומן" (ics) ראשי */}
+            <CalendarButtons googleUrl={googleUrl!} icsUrl={icsUrl!} platform={platform} />
 
             <section class="msg booking-done__link" aria-labelledby="manage-title">
               <span class="msg__icon" aria-hidden="true">i</span>
@@ -190,16 +184,8 @@ const icsUrl = code ? `/book/calendar.ics?code=${encodeURIComponent(code)}` : nu
     margin: 0;
     font-weight: 600;
   }
-  .booking-done__calendar {
-    margin-bottom: var(--sp-2);
-  }
-  .booking-done__ics-help {
+  .booking-done :global(.cal-buttons__help) {
     margin: 0 0 var(--sp-6);
-  }
-  @media (max-width: 47.99rem) {
-    .booking-done__calendar .btn {
-      width: 100%;
-    }
   }
   .booking-done__link h2 {
     font-family: var(--font-body);
