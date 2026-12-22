@@ -1,0 +1,202 @@
+---
+/**
+ * F10b – כניסה ל"התורים שלי" ממכשיר אחר: מספר טלפון → קוד מ-SMS. עובד בלי JS (שני טפסי POST);
+ * JS קטן רק לספירה לאחור בכפתור "שלח שוב". ההודעות זהות למספר עם תור ובלי תור.
+ * design.md 5.2: שדה קוד אחד, inputmode="numeric", autocomplete="one-time-code", ריווח אותיות .3em.
+ */
+import { OTP_TEXT } from "../../lib/otp";
+
+export interface OtpState {
+  step: "phone" | "code" | "none";
+  /** המספר אחרי נרמול (E.164) – נשלח שוב בשדה נסתר */
+  phone?: string;
+  phoneValue?: string;
+  phoneError?: string;
+  codeError?: string;
+  /** הודעת הגבלה / תקרה */
+  error?: string;
+  /** כמה שניות עד ש"שלח שוב" יעבוד (ספירה לאחור עם JS) */
+  waitSec?: number;
+  sent?: boolean;
+}
+interface Props {
+  state: OtpState;
+}
+const { state } = Astro.props;
+/** +972501234567 → 050-1234567 */
+const local = (e164?: string) => (e164 && /^\+9725\d{8}$/.test(e164) ? `0${e164.slice(4, 6)}-${e164.slice(6)}` : (e164 ?? ""));
+const wait = state.waitSec && state.waitSec > 0 ? Math.ceil(state.waitSec) : 0;
+---
+
+<div class="otp">
+  {
+    state.step === "none" ? (
+      <>
+        <div class="msg" role="status">
+          <span class="msg__icon" aria-hidden="true">i</span>
+          <div class="msg__body">
+            <p class="msg__title">{OTP_TEXT.noAppointments}.</p>
+          </div>
+        </div>
+        <p>
+          <a class="btn" href="/book">
+            קבע תור <span aria-hidden="true">←</span>
+          </a>
+        </p>
+      </>
+    ) : state.step === "phone" ? (
+      <>
+        <p class="otp__lead">
+          הזן את מספר הנייד שאיתו קבעת את התור. אם יש לו תור עתידי, נשלח אליו קוד ב-SMS.
+        </p>
+        <form method="post" action="/my" class="booking__form" novalidate>
+          <input type="hidden" name="intent" value="send" />
+          <div class="field">
+            <label class="field__label" for="otp-phone">
+              מספר נייד
+            </label>
+            <input
+              class="input input--tel"
+              id="otp-phone"
+              name="phone"
+              type="tel"
+              inputmode="tel"
+              autocomplete="tel"
+              dir="ltr"
+              maxlength="20"
+              placeholder="050-1234567"
+              value={state.phoneValue ?? ""}
+              required
+              aria-required="true"
+              aria-invalid={state.phoneError ? "true" : undefined}
+              aria-describedby={state.phoneError ? "otp-phone-error" : undefined}
+              autofocus={Boolean(state.phoneError)}
+            />
+            {state.phoneError && (
+              <p class="field__error" id="otp-phone-error">
+                {state.phoneError}
+              </p>
+            )}
+          </div>
+          <button class="btn btn--block" type="submit" data-busy="שולח…">
+            שלח קוד
+          </button>
+        </form>
+        <p class="field__hint otp__alt">יש לך את הקישור האישי מה-SMS או מהיומן? הוא מוביל ישר לתור.</p>
+      </>
+    ) : (
+      <>
+        {state.error ? (
+          <div class="msg msg--error" role="alert">
+            <span class="msg__icon" aria-hidden="true">!</span>
+            <div class="msg__body">
+              <p class="msg__title" tabindex="-1" autofocus>
+                {state.error}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div class="msg" role="status">
+            <span class="msg__icon" aria-hidden="true">i</span>
+            <div class="msg__body">
+              <p class="msg__title">{OTP_TEXT.sent}</p>
+              <p>
+                המספר: <bdi dir="ltr">{local(state.phone)}</bdi>
+              </p>
+            </div>
+          </div>
+        )}
+        <form method="post" action="/my" class="booking__form" novalidate>
+          <input type="hidden" name="intent" value="verify" />
+          <input type="hidden" name="phone" value={state.phone ?? ""} />
+          <div class="field">
+            <label class="field__label" for="otp-code">
+              קוד אימות
+            </label>
+            <input
+              class="input input--code"
+              id="otp-code"
+              name="code"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9 ]*"
+              dir="ltr"
+              maxlength="7"
+              required
+              aria-required="true"
+              aria-invalid={state.codeError ? "true" : undefined}
+              aria-describedby={state.codeError ? "otp-code-error otp-help" : "otp-help"}
+              autofocus={!state.error}
+            />
+            {state.codeError && (
+              <p class="field__error" id="otp-code-error">
+                {state.codeError}
+              </p>
+            )}
+            <p class="field__hint" id="otp-help">
+              {OTP_TEXT.notArrived}
+            </p>
+          </div>
+          <button class="btn btn--block" type="submit" data-busy="בודק…">
+            אישור
+          </button>
+        </form>
+        <form method="post" action="/my" class="otp__resend">
+          <input type="hidden" name="intent" value="send" />
+          <input type="hidden" name="phone" value={state.phone ?? ""} />
+          <button class="btn btn--ghost btn--sm" type="submit" data-resend data-wait={wait || undefined}>
+            שלח שוב
+          </button>
+          <a class="link-action" href="/my">
+            מספר אחר
+          </a>
+        </form>
+      </>
+    )
+  }
+</div>
+
+<script>
+  // "שלח שוב" עם ספירה לאחור (60 שניות בין שליחות). בלי JS הכפתור פעיל, והשרת מציג את הודעת ההגבלה.
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-resend][data-wait]")) {
+    let left = Number(btn.dataset.wait);
+    if (!(left > 0)) continue;
+    const label = btn.textContent?.trim() ?? "שלח שוב";
+    const tick = () => {
+      if (left <= 0) {
+        btn.disabled = false;
+        btn.textContent = label;
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = `${label} (${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")})`;
+      left--;
+      setTimeout(tick, 1000);
+    };
+    tick();
+  }
+</script>
+
+<style>
+  /* הפוקוס עובר להודעת השגיאה (קורא מסך מקריא אותה), בלי מסגרת סביב טקסט שאינו לחיץ – כמו ה-H1 */
+  .otp .msg__title:focus {
+    outline: none;
+  }
+  .otp__lead {
+    margin-bottom: var(--sp-6);
+  }
+  .otp__alt {
+    margin-top: var(--sp-6);
+  }
+  .otp__resend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-4);
+    margin-top: var(--sp-6);
+  }
+  .otp__resend .btn:disabled {
+    font-variant-numeric: tabular-nums;
+  }
+</style>
