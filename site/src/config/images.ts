@@ -21,6 +21,10 @@ export interface SiteImage {
   height: number;
 }
 
+/** "מובייל" בתמונות הפרקים ובטעינה המוקדמת של תמונת הפתיח – אותו גבול בשני המקומות */
+export const MOBILE_MEDIA = "(max-width: 47.99rem)";
+export const DESKTOP_MEDIA = "(min-width: 48rem)";
+
 export const images = {
   /** פרק 1 (פתיח), דסקטופ: 3:2. צד ימין ותחתון רגועים וכהים. */
   hero: { src: "/images/hero.webp", avif: "/images/hero.avif", alt: "", width: 1600, height: 1067 },
@@ -43,6 +47,11 @@ export const images = {
    * מפה קבועה בכרטיס הביקור: 8:5, ברזולוציה כפולה לרוחב הכרטיס. תמונה אמיתית מאריחי OpenStreetMap
    * (קרדיט מוצג ליד המפה), עם נעץ בנקודה של business.geo. מייצרים מחדש: node scripts/make-static-map.mjs
    */
+  /**
+   * תמונת שיתוף (Open Graph / וואטסאפ / פייסבוק): 1200×630 JPG, חיתוך של תמונת הפתיח.
+   * מייצרים מחדש אחרי החלפת hero: node scripts/make-og-image.mjs
+   */
+  og: { src: "/images/og.jpg", alt: "המספרה של קובי טולדנו, טבריה", width: 1200, height: 630 },
   map: {
     src: "/images/map.webp",
     avif: "/images/map.avif",

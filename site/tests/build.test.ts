@@ -66,8 +66,28 @@ describe("דף הבית נבנה", () => {
     expect(html).toContain('"geo":{"@type":"GeoCoordinates","latitude":32.77742,"longitude":35.510745}');
   });
 
+  it("Schema בלי שעות פתיחה (הן מהמסד ומשתנות – עותק סטטי היה מתיישן), ובלי טלפון כל עוד אין", () => {
+    const ld = JSON.parse(/<script type="application\/ld\+json">([^<]*)<\/script>/.exec(html)![1]!);
+    expect(ld.openingHoursSpecification).toBeUndefined();
+    expect(ld.openingHours).toBeUndefined();
+    expect(ld.telephone).toBeUndefined();
+    expect(ld.address.streetAddress).toBe("הרב קוק 6");
+  });
+
+  it("LCP: טעינה מוקדמת רק לתמונת הפתיח שמתאימה למסך (AVIF), והתמונה עצמה בעדיפות גבוהה", () => {
+    expect(html).toContain('<link rel="preload" as="image" href="/images/hero-mobile.avif" type="image/avif" media="(max-width: 47.99rem)" fetchpriority="high">');
+    expect(html).toContain('<link rel="preload" as="image" href="/images/hero.avif" type="image/avif" media="(min-width: 48rem)" fetchpriority="high">');
+    expect(html.match(/rel="preload" as="image"/g)).toHaveLength(2);
+    expect(html).toMatch(/<img src="\/images\/hero\.webp"[^>]*fetchpriority="high"/);
+  });
+
+  it("המפה בלי figure (השם הנגיש לא יוצא מהקרדיט)", () => {
+    expect(html).not.toContain("<figure");
+    expect(html).toMatch(/<p class="visit__credit"/);
+  });
+
   it("כרטיס ביקור: ניווט ב-Google Maps וב-Waze, מפה קבועה עם קרדיט OSM, בלי הטמעה של גוגל", () => {
-    const gmaps = "https://www.google.com/maps/dir/?api=1&amp;destination=32.777420,35.510745";
+    const gmaps = "https://www.google.com/maps/dir/?api=1&amp;destination=32.777420%2C35.510745";
     const waze = "https://waze.com/ul?ll=32.777420,35.510745&amp;navigate=yes";
     const links = [...html.matchAll(/<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
     const gm = links.filter((m) => m[1] === gmaps);

@@ -66,7 +66,9 @@ function coord(n: number): string {
 export function navigationLinks(geo: { lat: number; lng: number } = business.geo): NavigationLinks {
   const ll = `${coord(geo.lat)},${coord(geo.lng)}`;
   return {
-    googleMaps: `https://www.google.com/maps/dir/?api=1&destination=${ll}`,
+    // Google Maps URLs: הפרמטרים מקודדים לפי התיעוד (פסיק = %2C)
+    googleMaps: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ll)}`,
+    // Waze מתעד את הפורמט lat,lng בלי קידוד
     waze: `https://waze.com/ul?ll=${ll}&navigate=yes`,
   };
 }
@@ -111,7 +113,8 @@ export const heroText = {
 export const visitTitle = "נתראה בהרב קוק.";
 
 /**
- * טקסט "על המספרה" – זמני, עד שהבעלים ישלח טקסט משלו.
+ * TODO(בעלים): טקסט "על המספרה" – זמני וניטרלי, עד שהבעלים ישלח טקסט משלו.
+ * בלי עובדות שלא אושרו (שנות ניסיון, פרסים וכו').
  */
 export const aboutTitle = "בכיסא של קובי לא ממהרים.";
 export const aboutText: string[] = [

@@ -13,6 +13,7 @@ const slots: Record<string, { width: number; height: number; maxKB: number }> = 
   visit: { width: 1600, height: 1067, maxKB: 200 },
   visitMobile: { width: 720, height: 1280, maxKB: 120 },
   map: { width: 1200, height: 750, maxKB: 60 },
+  og: { width: 1200, height: 630, maxKB: 120 },
 };
 
 function expectFile(src: string, maxKB?: number) {
