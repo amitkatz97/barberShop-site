@@ -41,6 +41,12 @@ export default defineConfig((ctx) => {
         // ל-production – יוגדר בשער 3 עם הדומיין הסופי; עד אז אין שם push (רק מייל גיבוי).
         ...(isLive ? {} : { VAPID_SUBJECT: bindings.text("https://kobi-toledano-site-staging.amitkatz97.workers.dev") }),
         // NOTIFY_EMAIL (כתובת המייל של הספר לגיבוי) – עוד לא מוגדר. ספק המייל נבחר בשער 3.
+        // F10b – "התור שלי" ממכשיר אחר עם קוד ב-SMS. לפי הדרישות, עד שספק ה-SMS יאושר האפשרות לא פעילה באתר החי:
+        // staging – פעיל עם הספק המדומה; production – כבוי. (OPS_EMAIL יוצהר כשיוגדר, ראו docs/deployment.md)
+        OTP_ENABLED: bindings.text(isLive ? "false" : "true"),
+        // F10b – סוד ל-HMAC של קודי האימות ושל המספרים בטבלת הקודים. מוגדר בפלטפורמה (DevOps).
+        // בלעדיו – ADMIN_SESSION_SECRET עם קידומות נפרדות (האתר עובד כרגיל).
+        HASH_SECRET: bindings.secret(),
       },
     },
   };

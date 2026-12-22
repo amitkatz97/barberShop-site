@@ -3,14 +3,29 @@
  * F10 – "התורים שלי" (/my).
  * מכשיר מזוהה: התורים העתידיים שנקבעו או נפתחו ממנו (לפי סדר), עם השם שהוזן בכל תור, "שנה" / "בטל"
  * (כללי השעתיים לכל תור בנפרד), וכפתור "הסתר מהמכשיר הזה" – מוחק את העוגייה ואת הקשר שלה.
- * התורים עצמם לא משתנים. מכשיר אחר: הסבר על הקישור האישי; הכניסה עם טלפון וקוד ב-SMS היא F10b.
- * private, no-store, noindex.
+ * התורים עצמם לא משתנים.
+ * מכשיר אחר (F10b): מספר טלפון → "אם יש תור עתידי למספר הזה, שלחנו אליו SMS עם קוד" → קוד → המכשיר מקושר
+ * לכל התורים העתידיים של המספר, ומוצגת הרשימה. כבוי (OTP_ENABLED לא "true"): הסבר על הקישור האישי.
+ * private, no-store, noindex. הטפסים עובדים בלי JS; JS רק לספירה לאחור של "שלח שוב".
  */
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getDb } from "../../lib/db";
-import { isSameOrigin } from "../../lib/admin/auth";
-import { DEVICE_COOKIE, deviceCookie, isWellFormedDeviceToken, readCookie } from "../../lib/manage-code";
-import { deviceView, forgetDevice, manageState, type DeviceView } from "../../lib/manage";
+import OtpLogin, { type OtpState } from "../../components/manage/OtpLogin.astro";
+import { clientIp, isSameOrigin } from "../../lib/admin/auth";
+import { DEVICE_COOKIE, deviceCookie, generateDeviceToken, isWellFormedDeviceToken, readCookie } from "../../lib/manage-code";
+import { deviceView, forgetDevice, linkDevice, manageState, type DeviceView } from "../../lib/manage";
+import { bookingEnv } from "../../lib/booking-runtime";
+import { createNotifier } from "../../lib/notify";
+import {
+  OTP_TEXT,
+  purgeOtp,
+  requestCode,
+  sendOtp,
+  tooManyText,
+  verifyBlockedText,
+  verifyCode,
+  wrongCodeText,
+} from "../../lib/otp";
 import { LOCKED_TEXT, shopContact } from "../../lib/manage-page";
 import { spokenDate } from "../../lib/booking";
 import { formatLocalTime, localDateOf } from "../../lib/time";
@@ -25,17 +40,31 @@ const now = new Date();
 const token = readCookie(Astro.request.headers.get("Cookie"), DEVICE_COOKIE);
 let view: DeviceView | null = null;
 let failed = false;
+const benv = bookingEnv();
+let otp: OtpState = { step: "phone" };
+
+const cf = (Astro.locals as { cfContext?: ExecutionContext }).cfContext;
+function background(p: Promise<unknown>) {
+  const safe = p.catch(() => console.warn("my: background task failed"));
+  if (cf) cf.waitUntil(safe);
+  else void safe;
+}
 
 if (Astro.request.method === "POST") {
   if (!isSameOrigin(Astro.request, Astro.url)) {
     return new Response("Forbidden", { status: 403, headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
   }
-  let intent: FormDataEntryValue | null = null;
+  let form: FormData | null = null;
   try {
-    intent = (await Astro.request.formData()).get("intent");
+    form = await Astro.request.formData();
   } catch {
-    intent = null;
+    form = null;
   }
+  const intent = form?.get("intent") ?? null;
+  const field = (k: string) => {
+    const v = form?.get(k);
+    return typeof v === "string" ? v.slice(0, 40) : "";
+  };
   if (intent === "forget") {
     try {
       if (isWellFormedDeviceToken(token)) await forgetDevice(getDb(), token);
@@ -50,8 +79,71 @@ if (Astro.request.method === "POST") {
       headers.append("Set-Cookie", deviceCookie("", 0));
       return new Response(null, { status: 303, headers });
     }
+  } else if ((intent === "send" || intent === "verify") && benv.otpEnabled && benv.DB) {
+    const db = benv.DB;
+    // קודים ומספרים: HASH_SECRET (או ADMIN_SESSION_SECRET). כתובות IP: כמו בשאר האתר
+    const deps = { db, secret: benv.otpSecret!, ipSecret: benv.ipSecret, now, ip: clientIp(Astro.request) };
+    try {
+      if (intent === "send") {
+        const r = await requestCode(deps, field("phone"));
+        // ניקוי (24 שעות) ושליחה – ברקע, כדי שזמן התגובה לא יסגיר אם יש תור
+        background(purgeOtp(db, now));
+        if (r.kind === "sent" && r.job) {
+          const notifier = createNotifier(benv);
+          const job = r.job;
+          background(sendOtp({ db, sms: notifier.sms, email: notifier.email, opsEmail: benv.opsEmail, host: Astro.url.host, now }, job));
+        }
+        if (r.kind === "invalid_phone") {
+          Astro.response.status = 422;
+          otp = { step: "phone", phoneValue: field("phone"), phoneError: r.error };
+        } else if (r.kind === "sent") {
+          otp = { step: "code", phone: r.phone, waitSec: r.waitSec, sent: true };
+        } else if (r.kind === "limited") {
+          Astro.response.status = 429;
+          Astro.response.headers.set("Retry-After", String(r.retryAfterSec));
+          otp = { step: "code", phone: r.phone, error: tooManyText(r.retryAfterSec), waitSec: r.retryAfterSec <= 120 ? r.retryAfterSec : 0 };
+        } else {
+          Astro.response.status = 503;
+          otp = { step: "code", phone: r.phone, error: OTP_TEXT.cap };
+        }
+      } else {
+        const phone = field("phone");
+        const r = await verifyCode(deps, phone, field("code"));
+        if (r.kind === "ok") {
+          const t = isWellFormedDeviceToken(token) ? token : generateDeviceToken();
+          for (const id of r.appointmentIds) await linkDevice(db, t, id, now);
+          background(purgeOtp(db, now));
+          if (r.appointmentIds.length > 0) {
+            const headers = new Headers({ Location: "/my?verified=1", "Cache-Control": "private, no-store" });
+            headers.append("Set-Cookie", deviceCookie(t));
+            return new Response(null, { status: 303, headers });
+          }
+          otp = { step: "none" };
+        } else if (r.kind === "invalid_phone") {
+          Astro.response.status = 422;
+          otp = { step: "phone" };
+        } else {
+          const p = { step: "code" as const, phone };
+          if (r.kind === "blocked") {
+            Astro.response.status = 429;
+            Astro.response.headers.set("Retry-After", String(r.retryAfterSec));
+            otp = { ...p, error: verifyBlockedText(r.retryAfterSec) };
+          } else {
+            Astro.response.status = 422;
+            otp = {
+              ...p,
+              codeError: r.kind === "wrong" ? wrongCodeText(r.remaining) : r.kind === "bad_format" ? OTP_TEXT.badFormat : OTP_TEXT.expired,
+            };
+          }
+        }
+      }
+    } catch (err) {
+      console.error("my: otp failed", (err as Error)?.message ?? "unknown error");
+      Astro.response.status = 503;
+      failed = true;
+    }
   } else {
-    Astro.response.status = 400;
+    Astro.response.status = intent === "send" || intent === "verify" ? 404 : 400;
   }
 }
 
@@ -66,6 +158,9 @@ if (!failed && isWellFormedDeviceToken(token)) {
   }
 }
 const hidden = Astro.url.searchParams.has("hidden");
+const verified = Astro.url.searchParams.has("verified") && Boolean(view?.known);
+// פוקוס אחד בלבד: במסך הקוד – שדה הקוד (או הודעת השגיאה), בשגיאת טלפון – שדה הטלפון; אחרת – הכותרת
+const otpTakesFocus = !failed && !view?.known && benv.otpEnabled && (otp.step === "code" || Boolean(otp.phoneError));
 const list = view?.known ? [...view.upcoming, ...view.cancelledByShop].sort((a, b) => a.start.getTime() - b.start.getTime()) : [];
 ---
 
@@ -82,7 +177,19 @@ const list = view?.known ? [...view.upcoming, ...view.cancelledByShop].sort((a, 
           </div>
         )
       }
-      <h1 tabindex="-1" autofocus>התורים שלי</h1>
+      {
+        verified && (
+          <div class="msg msg--success" role="status">
+            <span class="msg__icon" aria-hidden="true">✓</span>
+            <div class="msg__body">
+              <p>המספר אומת. מהמכשיר הזה תמצא את התורים גם בדף הבית.</p>
+            </div>
+          </div>
+        )
+      }
+      <h1 tabindex="-1" autofocus={!otpTakesFocus}>
+        התורים שלי
+      </h1>
 
       {
         failed ? (
@@ -168,6 +275,8 @@ const list = view?.known ? [...view.upcoming, ...view.cancelledByShop].sort((a, 
               </p>
             </form>
           </>
+        ) : benv.otpEnabled ? (
+          <OtpLogin state={otp} />
         ) : (
           <>
             <div class="msg" role="status">
@@ -175,7 +284,7 @@ const list = view?.known ? [...view.upcoming, ...view.cancelledByShop].sort((a, 
               <div class="msg__body">
                 <p class="msg__title">המכשיר הזה לא מכיר תור שלך.</p>
                 <p>פתח את הקישור האישי מה-SMS שקיבלת או מהאירוע ביומן – הוא מוביל ישר לתור.</p>
-                <p>כניסה עם מספר טלפון וקוד ב-SMS תתווסף בקרוב.</p>
+                <p>אין לך את הקישור? התקשר למספרה.</p>
               </div>
             </div>
             <p>

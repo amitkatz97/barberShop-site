@@ -347,10 +347,10 @@ describe("מכשיר מזוהה: /my/t/<id>, /my, והפס", () => {
     expect((await page("list", "/my", {}, { cookie, method: "POST", body: { intent: "forget" }, origin: "https://evil.example" })).res.status).toBe(403);
   });
 
-  it("/my בלי עוגייה: הסבר על הקישור האישי, כניסה עם SMS בקרוב", async () => {
+  it("/my בלי עוגייה (OTP כבוי): הסבר על הקישור האישי, ואחרת – להתקשר", async () => {
     const r = await page("list", "/my", {});
     expect(r.main).toContain("פתח את הקישור האישי");
-    expect(r.main).toContain("בקרוב");
+    expect(r.main).toContain("התקשר למספרה");
     expect(r.html).not.toContain('class="dock"');
   });
 

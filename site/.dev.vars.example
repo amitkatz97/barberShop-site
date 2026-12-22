@@ -12,3 +12,9 @@ ADMIN_SESSION_SECRET='dev-only-fake-session-secret-do-not-use-anywhere-else'
 # VAPID_PRIVATE_KEY='...'
 # VAPID_SUBJECT='mailto:dev@example.com'   (חייב להתחיל ב-mailto: או https://)
 # NOTIFY_EMAIL='barber@example.com'
+#
+# F10b – "התור שלי" ממכשיר אחר עם קוד ב-SMS (הספק המדומה: ה-SMS נרשם ב-notification_outbox).
+# פעיל רק כש-OTP_ENABLED='true'. באתר החי – כבוי עד שספק ה-SMS יאושר.
+OTP_ENABLED='true'
+# HASH_SECRET – סוד לגיבוב קודי האימות (אופציונלי; בלעדיו משתמשים ב-ADMIN_SESSION_SECRET עם קידומת נפרדת)
+# OPS_EMAIL='ops@example.com'   כתובת התפעול: תקרת SMS יומית ו-3 כישלונות שליחה ב-15 דקות
