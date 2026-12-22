@@ -1,16 +1,42 @@
 ---
-import BaseLayout from "../../layouts/BaseLayout.astro";
-import PlaceholderPage from "../../components/PlaceholderPage.astro";
+/**
+ * F10a – ניהול התור עם הקישור האישי: /my/<קוד>. הזרימה ב-src/lib/manage-page.ts.
+ * מרונדר בשרת בכל בקשה, private no-store, noindex, Referrer-Policy same-origin (הקוד בכתובת לא יוצא ב-Referer לאתרים אחרים).
+ */
+import ManageShell from "../../components/manage/ManageShell.astro";
+import { getDb } from "../../lib/db";
+import { runManagePage, type ManagePageResult } from "../../lib/manage-page";
 
-// עמוד עם מידע אישי: מרונדר בשרת בכל בקשה ולא נשמר במטמון.
 export const prerender = false;
 
-Astro.response.headers.set("Cache-Control", "private, no-store");
-Astro.response.headers.set("X-Robots-Tag", "noindex");
+let result: Extract<ManagePageResult, { kind: "page" }> | null = null;
+try {
+  const cf = (Astro.locals as { cfContext?: ExecutionContext }).cfContext;
+  const r = await runManagePage({
+    db: getDb(),
+    request: Astro.request,
+    url: Astro.url,
+    now: new Date(),
+    access: { kind: "code", code: Astro.params.code },
+    waitUntil: cf ? (p) => cf.waitUntil(p) : undefined,
+  });
+  if (r.kind === "redirect") {
+    r.headers.set("Location", r.location);
+    return new Response(null, { status: 303, headers: r.headers });
+  }
+  result = r;
+  Astro.response.status = r.status;
+  r.headers.forEach((v, k) => {
+    if (k.toLowerCase() === "set-cookie") Astro.response.headers.append(k, v);
+    else Astro.response.headers.set(k, v);
+  });
+} catch (err) {
+  console.error("my/[code]: failed", (err as Error)?.message ?? "unknown error");
+  Astro.response.status = 503;
+  Astro.response.headers.set("Cache-Control", "private, no-store");
+  Astro.response.headers.set("X-Robots-Tag", "noindex");
+  Astro.response.headers.set("Referrer-Policy", "same-origin");
+}
 ---
 
-<BaseLayout title="ניהול התור" noindex dock={false}>
-  <PlaceholderPage heading="ניהול התור" feature="F10" layout="form">
-    <p>כאן יוצגו פרטי התור, עם "שנה תור" ו"בטל תור".</p>
-  </PlaceholderPage>
-</BaseLayout>
+<ManageShell result={result} />

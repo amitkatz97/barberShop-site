@@ -6,6 +6,7 @@
  * כשהלקוח לוחץ על "שמור ביומן גוגל" – זה מה שהדרישה מבקשת. שם וטלפון לא נכנסים לאירוע.
  */
 import { business, fullAddress } from "../config/business";
+import { sha256Hex } from "./manage-code";
 
 export interface CalendarEvent {
   /** "רק שיער" */
@@ -93,6 +94,8 @@ export interface IcsInput extends CalendarEvent {
   stamp: Date;
   /** appointments.ics_sequence */
   sequence: number;
+  /** F10: התור בוטל – אותו UID, SEQUENCE גבוה יותר, STATUS:CANCELLED */
+  cancelled?: boolean;
 }
 
 export function buildIcs(e: IcsInput): string {
@@ -108,13 +111,13 @@ export function buildIcs(e: IcsInput): string {
     `DTSTART:${utcStamp(e.start)}`,
     `DTEND:${utcStamp(e.end)}`,
     `SEQUENCE:${Math.max(0, Math.trunc(e.sequence))}`,
-    `SUMMARY:${escapeIcsText(eventTitle(e.serviceName))}`,
+    `SUMMARY:${escapeIcsText((e.cancelled ? "בוטל: " : "") + eventTitle(e.serviceName))}`,
     `LOCATION:${escapeIcsText(fullAddress)}`,
     `GEO:${business.geo.lat.toFixed(6)};${business.geo.lng.toFixed(6)}`,
     `DESCRIPTION:${escapeIcsText(eventDescription(e.link))}`,
     `URL:${e.link}`,
-    "STATUS:CONFIRMED",
-    "TRANSP:OPAQUE",
+    e.cancelled ? "STATUS:CANCELLED" : "STATUS:CONFIRMED",
+    e.cancelled ? "TRANSP:TRANSPARENT" : "TRANSP:OPAQUE",
     "END:VEVENT",
     "END:VCALENDAR",
   ];
@@ -124,4 +127,12 @@ export function buildIcs(e: IcsInput): string {
 /** שם קובץ ב-ASCII בלבד (תואם לכל דפדפן): kobi-toledano-2026-12-22.ics */
 export function icsFilename(localDate: string): string {
   return `kobi-toledano-${localDate.replace(/[^0-9-]/g, "")}.ics`;
+}
+
+/**
+ * UID יציב לתור – אותו UID לאורך כל חיי התור (גם אחרי שינוי וביטול ב-F10), בלי הקוד ובלי פרטים אישיים:
+ * גיבוב של גיבוב הקוד (appointments.manage_code_hash) + שם המארח.
+ */
+export async function icsUid(manageCodeHash: string, host: string): Promise<string> {
+  return `${(await sha256Hex(`ics-uid:${manageCodeHash}`)).slice(0, 32)}@${host}`;
 }

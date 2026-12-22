@@ -1,10 +1,239 @@
 ---
+/**
+ * F10 – "התורים שלי" (/my).
+ * מכשיר מזוהה: התורים העתידיים שנקבעו או נפתחו ממנו (לפי סדר), עם השם שהוזן בכל תור, "שנה" / "בטל"
+ * (כללי השעתיים לכל תור בנפרד), וכפתור "הסתר מהמכשיר הזה" – מוחק את העוגייה ואת הקשר שלה.
+ * התורים עצמם לא משתנים. מכשיר אחר: הסבר על הקישור האישי; הכניסה עם טלפון וקוד ב-SMS היא F10b.
+ * private, no-store, noindex.
+ */
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import PlaceholderPage from "../../components/PlaceholderPage.astro";
+import { getDb } from "../../lib/db";
+import { isSameOrigin } from "../../lib/admin/auth";
+import { DEVICE_COOKIE, deviceCookie, isWellFormedDeviceToken, readCookie } from "../../lib/manage-code";
+import { deviceView, forgetDevice, manageState, type DeviceView } from "../../lib/manage";
+import { LOCKED_TEXT, shopContact } from "../../lib/manage-page";
+import { spokenDate } from "../../lib/booking";
+import { formatLocalTime, localDateOf } from "../../lib/time";
+
+export const prerender = false;
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+Astro.response.headers.set("Referrer-Policy", "same-origin");
+
+const now = new Date();
+const token = readCookie(Astro.request.headers.get("Cookie"), DEVICE_COOKIE);
+let view: DeviceView | null = null;
+let failed = false;
+
+if (Astro.request.method === "POST") {
+  if (!isSameOrigin(Astro.request, Astro.url)) {
+    return new Response("Forbidden", { status: 403, headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
+  }
+  let intent: FormDataEntryValue | null = null;
+  try {
+    intent = (await Astro.request.formData()).get("intent");
+  } catch {
+    intent = null;
+  }
+  if (intent === "forget") {
+    try {
+      if (isWellFormedDeviceToken(token)) await forgetDevice(getDb(), token);
+    } catch (err) {
+      console.error("my: forget failed", (err as Error)?.message ?? "unknown error");
+      Astro.response.status = 503;
+      failed = true;
+    }
+    if (!failed) {
+      const headers = new Headers({ Location: "/my?hidden=1", "Cache-Control": "private, no-store" });
+      // העוגייה נמחקת גם בלי מכשיר במסד
+      headers.append("Set-Cookie", deviceCookie("", 0));
+      return new Response(null, { status: 303, headers });
+    }
+  } else {
+    Astro.response.status = 400;
+  }
+}
+
+if (!failed && isWellFormedDeviceToken(token)) {
+  try {
+    view = await deviceView(getDb(), token, now);
+    if (view.known) Astro.response.headers.append("Set-Cookie", deviceCookie(token));
+  } catch (err) {
+    console.error("my: load failed", (err as Error)?.message ?? "unknown error");
+    Astro.response.status = 503;
+    failed = true;
+  }
+}
+const hidden = Astro.url.searchParams.has("hidden");
+const list = view?.known ? [...view.upcoming, ...view.cancelledByShop].sort((a, b) => a.start.getTime() - b.start.getTime()) : [];
 ---
 
-<BaseLayout title="התור שלי" noindex dock={false}>
-  <PlaceholderPage heading="התור שלי" feature="F10" layout="form">
-    <p>כאן יוצגו התורים שנקבעו מהמכשיר הזה, או כניסה עם מספר טלפון וקוד ב-SMS.</p>
-  </PlaceholderPage>
+<BaseLayout title="התורים שלי" noindex dock={false}>
+  <div class="page page--form my-list">
+    <div class="page__inner">
+      {
+        hidden && (
+          <div class="msg msg--success" role="status">
+            <span class="msg__icon" aria-hidden="true">✓</span>
+            <div class="msg__body">
+              <p>התורים הוסתרו מהמכשיר הזה. התורים עצמם לא השתנו, והקישור האישי ממשיך לעבוד.</p>
+            </div>
+          </div>
+        )
+      }
+      <h1 tabindex="-1" autofocus>התורים שלי</h1>
+
+      {
+        failed ? (
+          <div class="msg msg--error" role="alert">
+            <span class="msg__icon" aria-hidden="true">!</span>
+            <div class="msg__body">
+              <p>משהו השתבש. אפשר לנסות שוב בעוד רגע.</p>
+            </div>
+          </div>
+        ) : view?.known ? (
+          <>
+            {list.length === 0 ? (
+              <div class="msg" role="status">
+                <span class="msg__icon" aria-hidden="true">i</span>
+                <div class="msg__body">
+                  <p class="msg__title">אין לך תורים עתידיים.</p>
+                </div>
+              </div>
+            ) : (
+              <ul class="my-cards" role="list">
+                {list.map((a) => {
+                  const st = manageState(a, now);
+                  const date = localDateOf(a.start);
+                  return (
+                    <li class:list={["card my-card", { "my-card--off": st === "cancelled_by_shop" }]}>
+                      <p class="my-card__when">
+                        {spokenDate(date)} · <bdi dir="ltr">{formatLocalTime(a.start)}</bdi>
+                      </p>
+                      <p class="my-card__meta">
+                        <bdi>{a.customerName}</bdi> · <bdi>{a.serviceName}</bdi>
+                      </p>
+                      {st === "cancelled_by_shop" ? (
+                        <p class="my-card__note">
+                          התור בוטל על ידי המספרה.{" "}
+                          <a class="link-action" href="/book">
+                            קבע תור חדש
+                          </a>
+                        </p>
+                      ) : st === "open" ? (
+                        <div class="my-card__actions">
+                          <a class="btn btn--ghost btn--sm" href={`/my/t/${a.id}?action=change`}>
+                            שנה<span class="visually-hidden"> את התור של {a.customerName} ב{spokenDate(date)}</span>
+                          </a>
+                          <a class="btn btn--danger btn--sm" href={`/my/t/${a.id}?action=cancel`}>
+                            בטל<span class="visually-hidden"> את התור של {a.customerName} ב{spokenDate(date)}</span>
+                          </a>
+                          <a class="link-action" href={`/my/t/${a.id}`}>
+                            פרטים
+                          </a>
+                        </div>
+                      ) : (
+                        <p class="my-card__note">
+                          {LOCKED_TEXT}{" "}
+                          {shopContact.href ? (
+                            <a href={shopContact.href} dir="ltr">
+                              {shopContact.text}
+                            </a>
+                          ) : (
+                            <>הכתובת: {shopContact.text}.</>
+                          )}{" "}
+                          <a class="link-action" href={`/my/t/${a.id}`}>
+                            פרטים
+                          </a>
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <p>
+              <a class="btn" href="/book">
+                קבע תור {list.length > 0 ? "נוסף" : ""} <span aria-hidden="true">←</span>
+              </a>
+            </p>
+            <form method="post" class="my-forget">
+              <input type="hidden" name="intent" value="forget" />
+              <button class="btn btn--ghost btn--sm" type="submit" aria-describedby="forget-help" data-busy="מסתיר…">
+                הסתר מהמכשיר הזה
+              </button>
+              <p class="field__hint" id="forget-help">
+                מוחק מהדפדפן הזה את הזיהוי ואת הקשר לתורים. התורים עצמם לא משתנים.
+              </p>
+            </form>
+          </>
+        ) : (
+          <>
+            <div class="msg" role="status">
+              <span class="msg__icon" aria-hidden="true">i</span>
+              <div class="msg__body">
+                <p class="msg__title">המכשיר הזה לא מכיר תור שלך.</p>
+                <p>פתח את הקישור האישי מה-SMS שקיבלת או מהאירוע ביומן – הוא מוביל ישר לתור.</p>
+                <p>כניסה עם מספר טלפון וקוד ב-SMS תתווסף בקרוב.</p>
+              </div>
+            </div>
+            <p>
+              <a class="btn" href="/book">
+                קבע תור <span aria-hidden="true">←</span>
+              </a>
+            </p>
+          </>
+        )
+      }
+    </div>
+  </div>
 </BaseLayout>
+
+<style>
+  h1:focus {
+    outline: none;
+  }
+  .my-cards {
+    list-style: none;
+    margin: 0 0 var(--sp-6);
+    padding: 0;
+    display: grid;
+    gap: var(--sp-3);
+  }
+  .my-card {
+    max-width: none;
+    padding: var(--sp-5);
+  }
+  .my-card p {
+    margin: 0;
+  }
+  .my-card__when {
+    font-weight: 700;
+    font-size: 1.1rem;
+  }
+  .my-card__meta {
+    color: var(--muted);
+    margin-top: var(--sp-1) !important;
+  }
+  .my-card--off .my-card__when {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .my-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3);
+    margin-top: var(--sp-4);
+  }
+  .my-card__note {
+    margin-top: var(--sp-3) !important;
+    font-size: var(--fs-small);
+  }
+  .my-forget {
+    margin-top: var(--sp-10);
+    padding-top: var(--sp-6);
+    border-top: 1px solid var(--line);
+  }
+</style>

@@ -13,6 +13,8 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import StepService from "../../components/booking/StepService.astro";
 import StepTime from "../../components/booking/StepTime.astro";
 import StepDetails from "../../components/booking/StepDetails.astro";
+import AppointmentBanner from "../../components/manage/AppointmentBanner.astro";
+import { deviceView, type DeviceView } from "../../lib/manage";
 import { getDb } from "../../lib/db";
 import { buildBookingView, loadBookingData, parseBookingQuery, type BookingView } from "../../lib/booking";
 import { parseDetailsForm, submitBooking, type DetailsState } from "../../lib/booking-submit";
@@ -44,6 +46,7 @@ const needsAvailability = isPost || (query.serviceId !== null && query.step !== 
 let view: BookingView | null = null;
 let details: DetailsState | null = null;
 let servicesCount = 0;
+let banner: DeviceView | null = null;
 
 if (isPost) {
   // CSRF: רק טופס מהאתר עצמו (בנוסף ל-SameSite ול-checkOrigin של Astro)
@@ -115,6 +118,17 @@ if (isPost) {
     Astro.response.status = 503;
   }
 
+  // F10: פס "יש לך תור" מעל השלב הראשון, למכשיר מזוהה. העמוד ממילא private, no-store.
+  const token = readCookie(Astro.request.headers.get("Cookie"), DEVICE_COOKIE);
+  if (view?.step === 1 && isWellFormedDeviceToken(token)) {
+    try {
+      banner = await deviceView(getDb(), token, now);
+      if (banner.known) Astro.response.headers.append("Set-Cookie", deviceCookie(token));
+    } catch (err) {
+      console.error("book: banner failed", (err as Error)?.message ?? "unknown error");
+    }
+  }
+
   if (view?.step === "redirect") {
     return new Response(null, { status: 303, headers: { Location: view.location, "Cache-Control": NO_STORE } });
   }
@@ -151,7 +165,8 @@ const failedMsg = isPost
 >
   <div class="page page--form booking">
     <div class="page__inner">
-      {/* מקום לפס "יש לך תור" (F10) – מעל השלב הראשון, לא חוסם */}
+      {/* פס "יש לך תור" (F10) – מעל השלב הראשון, לא חוסם קביעת תור נוסף */}
+      {banner && <AppointmentBanner view={banner} />}
       {view?.step === 1 && <StepService view={view} />}
       {view?.step === 2 && <StepTime view={view} now={now} hasOtherServices={servicesCount > 1} />}
       {details && <StepDetails state={details} />}

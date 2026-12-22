@@ -1,0 +1,123 @@
+---
+/**
+ * F10 – פס "יש לך תור" (design.md 2.4): רקע --surface-2, גבול תחתון --line. לא חוסם שום דבר.
+ * תור אחד: "יש לך תור ביום ג׳ 23.12 ב-10:30 – שנה / בטל". כמה: הקרוב + מספר התורים + "כל התורים".
+ * תור שהמספרה ביטלה (עד שהשעה המקורית עוברת): "בוטל על ידי המספרה – קבע תור חדש".
+ * floating = true (דף הבית): קבוע מתחת לכותרת, מעל התוכן – כך שהופעתו אחרי הטעינה לא מזיזה כלום.
+ */
+import type { DeviceView } from "../../lib/manage";
+import { formatLocalTime, formatShortDate, localDateOf, WEEKDAY_SHORT, weekdayOf } from "../../lib/time";
+
+interface Props {
+  view: DeviceView;
+  floating?: boolean;
+}
+const { view, floating = false } = Astro.props;
+const next = view.upcoming[0] ?? null;
+const shop = view.cancelledByShop[0] ?? null;
+const when = (d: Date) => {
+  const date = localDateOf(d);
+  return `ביום ${WEEKDAY_SHORT[weekdayOf(date)]} ${formatShortDate(date).split(" ")[1]} ב-${formatLocalTime(d)}`;
+};
+const more = view.upcoming.length - 1;
+---
+
+{
+  (next || shop) && (
+    <aside class:list={["appt-banner", { "appt-banner--floating": floating }]} aria-label="התור שלך">
+      <div class="appt-banner__inner">
+        {next && (
+          <p class="appt-banner__line">
+            <span>
+              יש לך תור {when(next.start)}
+              {more > 0 && <span class="appt-banner__more"> (ועוד {more === 1 ? "תור אחד" : `${more} תורים`})</span>}
+            </span>
+            <span class="appt-banner__links">
+              {more > 0 ? (
+                <a class="link-action" href="/my">
+                  כל התורים שלי
+                </a>
+              ) : (
+                <>
+                  <a class="link-action" href={`/my/t/${next.id}?action=change`}>
+                    שנה<span class="visually-hidden"> את התור</span>
+                  </a>
+                  <span aria-hidden="true">/</span>
+                  <a class="link-action" href={`/my/t/${next.id}?action=cancel`}>
+                    בטל<span class="visually-hidden"> את התור</span>
+                  </a>
+                </>
+              )}
+            </span>
+          </p>
+        )}
+        {shop && (
+          <p class="appt-banner__line">
+            <span>התור {when(shop.start)} בוטל על ידי המספרה</span>
+            <a class="link-action" href="/book">
+              קבע תור חדש
+            </a>
+          </p>
+        )}
+      </div>
+    </aside>
+  )
+}
+
+<style is:global>
+  .appt-banner {
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    color: var(--cream);
+    font-size: var(--fs-small);
+  }
+  .appt-banner__inner {
+    width: min(100% - 2 * var(--gutter), var(--maxw));
+    margin-inline: auto;
+    padding-block: var(--sp-2);
+  }
+  .appt-banner__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--sp-4);
+    margin: 0;
+  }
+  .appt-banner__links {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  /* יעד מגע לפחות --tap (48px) לכל כיוון, design.md */
+  .appt-banner .link-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap);
+    min-width: var(--tap);
+    padding-inline: var(--sp-2);
+    color: var(--ember);
+    font-weight: 700;
+  }
+  .appt-banner__more {
+    color: var(--muted);
+  }
+  /* דף הבית: מעל התוכן, מתחת לכותרת הקבועה – בלי להזיז את הדף */
+  .appt-banner--floating {
+    position: fixed;
+    inset-inline: 0;
+    top: calc(var(--header-h) + env(safe-area-inset-top));
+    z-index: 19;
+  }
+  /* בעמוד ההזמנה: בתוך עמודת הטופס */
+  .booking .appt-banner {
+    border: 1px solid var(--line);
+    border-radius: var(--r-field);
+    margin-bottom: var(--sp-6);
+  }
+  .booking .appt-banner__inner {
+    width: auto;
+    padding-inline: var(--sp-4);
+  }
+</style>

@@ -198,9 +198,28 @@ describe("GET /book/calendar.ics", () => {
     expect(await res.text()).toContain(`URL:https://other.workers.dev/my/${code}`);
   });
 
-  it("קוד שגוי / חסר / תור מבוטל / תור שעבר → 404", async () => {
-    const code = await seed("cancelled_by_customer");
-    for (const p of [`/book/calendar.ics?code=${code}`, `/book/calendar.ics?code=${generateManageCode()}`, "/book/calendar.ics", "/book/calendar.ics?code=x"]) {
+  it("F10: תור שבוטל (ושעתו עוד לא הגיעה) → קובץ ביטול: אותו UID, SEQUENCE מהמסד, STATUS:CANCELLED", async () => {
+    const active = await seed();
+    const uidOf = (t: string) => /UID:(.*)\r\n/.exec(t)?.[1];
+    const before = await (await get(`/book/calendar.ics?code=${active}`)).text();
+    raw.prepare("UPDATE appointments SET status = 'cancelled_by_customer', ics_sequence = 4").run();
+    const res = await get(`/book/calendar.ics?code=${active}`);
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(uidOf(body)).toBe(uidOf(before));
+    expect(body).toContain("SEQUENCE:4\r\n");
+    expect(body).toContain("STATUS:CANCELLED\r\n");
+    expect(body).toContain("TRANSP:TRANSPARENT\r\n");
+    expect(body).toContain("SUMMARY:בוטל: ");
+    expect(before).toContain("STATUS:CONFIRMED\r\n");
+    // אחרי שהשעה עברה – כבר לא רלוונטי
+    vi.setSystemTime(new Date("2026-12-22T08:30:00Z"));
+    expect((await get(`/book/calendar.ics?code=${active}`, "198.51.100.10")).status).toBe(404);
+    vi.setSystemTime(NOW);
+  });
+
+  it("קוד שגוי / חסר / תור שעבר → 404", async () => {
+    for (const p of [`/book/calendar.ics?code=${generateManageCode()}`, "/book/calendar.ics", "/book/calendar.ics?code=x", "/book/calendar.ics?id=1"]) {
       const res = await get(p, "198.51.100.8");
       expect(res.status, p).toBe(404);
       expect(res.headers.get("cache-control")).toBe("private, no-store");

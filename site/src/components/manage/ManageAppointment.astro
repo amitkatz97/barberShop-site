@@ -1,0 +1,413 @@
+---
+/**
+ * F10a – עמוד ניהול התור (משותף ל-/my/<קוד> ול-/my/t/<id>). design.md 5.2:
+ * כרטיס פרטים → "שנה תור" (משני) + "בטל תור" (מסוכן). ביטול → אישור בתוך הדף (לא confirm()):
+ * "כן, בטל" (מסוכן) ו"חזור" (משני). שינוי → בחירת יום ושעה (כללי F3) → "אשר את השעה החדשה".
+ * הכל עובד בלי JavaScript.
+ */
+import { fullAddress } from "../../config/business";
+import { DAY_STATUS_TEXT, spokenDate } from "../../lib/booking";
+import { LOCKED_TEXT, shopContact, type ManageView } from "../../lib/manage-page";
+import { formatLocalTime, localDateOf, WEEKDAY_NAMES, weekdayOf } from "../../lib/time";
+
+interface Props {
+  view: ManageView;
+}
+const { view } = Astro.props;
+const { appt, state, basePath, action, done, error, change } = view;
+const date = localDateOf(appt.start);
+const timeRange = `${formatLocalTime(appt.start)}–${formatLocalTime(appt.end)}`;
+const whenShort = `ביום ${WEEKDAY_NAMES[weekdayOf(date)]} ב-${formatLocalTime(appt.start)}`;
+
+const heading =
+  done === "cancelled" || state === "cancelled"
+    ? done === "cancelled"
+      ? "התור בוטל"
+      : "התור הזה בוטל"
+    : state === "cancelled_by_shop"
+      ? "התור בוטל על ידי המספרה"
+      : done === "changed"
+        ? `נתראה ביום ${WEEKDAY_NAMES[weekdayOf(date)]}!`
+        : action === "cancel"
+          ? `לבטל את התור ${whenShort}?`
+          : action === "change"
+            ? "לאיזו שעה להעביר?"
+            : state === "past"
+              ? "התור כבר עבר"
+              : "התור שלך";
+const isCancelled = state === "cancelled" || state === "cancelled_by_shop";
+---
+
+<div class="page page--form manage">
+  <div class="page__inner">
+    {
+      done === "changed" && (
+        <div class="msg msg--success" role="status">
+          <span class="msg__icon" aria-hidden="true">✓</span>
+          <div class="msg__body">
+            <p class="msg__title">התור הועבר לשעה החדשה.</p>
+            <p>הקישור האישי נשאר אותו קישור. שלחנו SMS עם השעה החדשה.</p>
+          </div>
+        </div>
+      )
+    }
+    {
+      done === "same" && state !== "cancelled" && state !== "cancelled_by_shop" && (
+        <div class="msg" role="status">
+          <span class="msg__icon" aria-hidden="true">i</span>
+          <div class="msg__body">
+            <p class="msg__title">התור כבר בשעה הזו.</p>
+          </div>
+        </div>
+      )
+    }
+    {
+      done === "cancelled" && state === "cancelled" && (
+        <div class="msg msg--success" role="status">
+          <span class="msg__icon" aria-hidden="true">✓</span>
+          <div class="msg__body">
+            <p class="msg__title">התור בוטל. השעה פנויה עכשיו לאחרים.</p>
+          </div>
+        </div>
+      )
+    }
+
+    <h1 tabindex="-1" autofocus>{heading}</h1>
+
+    {
+      error && (
+        <div class="msg msg--error" role="alert">
+          <span class="msg__icon" aria-hidden="true">!</span>
+          <div class="msg__body">
+            <p class="msg__title">{error}</p>
+            {error === LOCKED_TEXT && (
+              <p>
+                {shopContact.href ? (
+                  <a href={shopContact.href} dir="ltr">
+                    {shopContact.text}
+                  </a>
+                ) : (
+                  <>הכתובת: {shopContact.text}</>
+                )}
+              </p>
+            )}
+          </div>
+        </div>
+      )
+    }
+
+    <dl class:list={["booking__recap", { "manage__recap--off": isCancelled }]}>
+      {/* השם רק ממכשיר מזוהה (כמה תורים בשמות שונים, F10). בקישור האישי – רק מה שהדרישה מבקשת. */}
+      {basePath.startsWith("/my/t/") && (
+        <div>
+          <dt>שם</dt>
+          <dd><bdi>{appt.customerName}</bdi></dd>
+        </div>
+      )}
+      <div>
+        <dt>תספורת</dt>
+        <dd>
+          <bdi>{appt.serviceName}</bdi> · {appt.durationMin} דקות
+        </dd>
+      </div>
+      <div>
+        <dt>יום</dt>
+        <dd>{spokenDate(date)}</dd>
+      </div>
+      <div>
+        <dt>שעה</dt>
+        <dd>
+          <bdi dir="ltr">{timeRange}</bdi>
+        </dd>
+      </div>
+      <div>
+        <dt>כתובת</dt>
+        <dd>{fullAddress}</dd>
+      </div>
+      <div>
+        <dt>מצב</dt>
+        <dd>
+          {state === "open" || state === "locked"
+            ? "קבוע"
+            : state === "past"
+              ? "עבר"
+              : state === "cancelled"
+                ? "בוטל"
+                : "בוטל על ידי המספרה"}
+        </dd>
+      </div>
+    </dl>
+
+    {/* ---------- ביטול: שאלת אישור ---------- */}
+    {
+      action === "cancel" && (
+        <section class="card manage__confirm" aria-labelledby="cancel-q">
+          <p id="cancel-q" class="manage__confirm-text">
+            השעה תתפנה לאחרים. אפשר לקבוע תור חדש בכל רגע.
+          </p>
+          <div class="actions">
+            <form method="post" action={basePath}>
+              <input type="hidden" name="intent" value="cancel" />
+              <button class="btn btn--danger" type="submit" data-busy="מבטל…">
+                כן, בטל את התור
+              </button>
+            </form>
+            <a class="btn btn--ghost" href={basePath}>
+              חזור
+            </a>
+          </div>
+        </section>
+      )
+    }
+
+    {/* ---------- שינוי: בחירת יום ושעה ---------- */}
+    {
+      action === "change" && change && (
+        <section class="manage__change" aria-labelledby="change-title">
+          <h2 id="change-title" class="visually-hidden">
+            בחירת יום ושעה חדשים
+          </h2>
+          <p class="field__hint">אותה תספורת, אותו משך. השעה הנוכחית ({formatLocalTime(appt.start)}) נשארת שלך עד שתאשר שעה חדשה.</p>
+          {!change.selected ? (
+            <div class="msg" role="status">
+              <span class="msg__icon" aria-hidden="true">i</span>
+              <div class="msg__body">
+                <p class="msg__title">אין כרגע שעות פנויות אחרות בשבועיים הקרובים.</p>
+                <p>התור הנוכחי נשאר בתוקף.</p>
+              </div>
+            </div>
+          ) : (
+            <>
+              {change.notice && (
+                <div class="msg" role="status">
+                  <span class="msg__icon" aria-hidden="true">i</span>
+                  <div class="msg__body">
+                    <p>{change.notice}</p>
+                  </div>
+                </div>
+              )}
+              <form method="get" action={basePath} class="booking__form">
+                <input type="hidden" name="action" value="change" />
+                <fieldset class="fieldset">
+                  <legend class="fieldset__legend">יום</legend>
+                  <div class="days">
+                    {change.days.map((d) => (
+                      <div class:list={["choice chip", { "day--off": d.status !== "open" }]}>
+                        <input
+                          type="radio"
+                          name="day"
+                          id={`day-${d.date}`}
+                          value={d.date}
+                          checked={d.date === change.selected!.date}
+                          disabled={d.status !== "open"}
+                        />
+                        <label for={`day-${d.date}`}>
+                          <span aria-hidden="true" class="day__wd">
+                            {d.weekdayShort}
+                          </span>
+                          <span class="day__dm">{d.dayMonth}</span>
+                          <span class="visually-hidden">, {d.label}</span>
+                          {d.status !== "open" && (
+                            <span class="day__status">
+                              <span class="visually-hidden">, </span>
+                              {DAY_STATUS_TEXT[d.status]}
+                            </span>
+                          )}
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                </fieldset>
+                <button class="btn btn--ghost" type="submit">
+                  הצג שעות
+                </button>
+              </form>
+              <form method="post" action={basePath} class="booking__form">
+                <input type="hidden" name="intent" value="change" />
+                <input type="hidden" name="day" value={change.selected.date} />
+                <fieldset class="fieldset">
+                  <legend class="fieldset__legend">שעות פנויות ב{change.selected.label}</legend>
+                  <div class="chips">
+                    {change.selected.slots.map((s) => (
+                      <div class="choice chip">
+                        <input type="radio" name="time" id={`time-${s.label.replace(":", "")}`} value={s.label} required />
+                        <label for={`time-${s.label.replace(":", "")}`}>
+                          <span dir="ltr">{s.label}</span>
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                </fieldset>
+                <div class="actions">
+                  <button class="btn" type="submit" data-busy="שומר…">
+                    אשר את השעה החדשה
+                  </button>
+                  <a class="btn btn--ghost" href={basePath}>
+                    חזור, בלי לשנות
+                  </a>
+                </div>
+              </form>
+            </>
+          )}
+        </section>
+      )
+    }
+
+    {/* ---------- הכפתורים הרגילים ---------- */}
+    {
+      action === "view" && (state === "open" || state === "locked") && (
+        <>
+          <div class="actions manage__actions">
+            {state === "open" ? (
+              <>
+                <a class="btn btn--ghost" href={`${basePath}?action=change`}>
+                  שנה תור
+                </a>
+                <a class="btn btn--danger" href={`${basePath}?action=cancel`}>
+                  בטל תור
+                </a>
+              </>
+            ) : (
+              <>
+                <button class="btn btn--ghost" type="button" disabled aria-describedby="lock-note">
+                  שנה תור
+                </button>
+                <button class="btn btn--danger" type="button" disabled aria-describedby="lock-note">
+                  בטל תור
+                </button>
+              </>
+            )}
+          </div>
+          <p class="field__hint" id="lock-note">
+            {state === "open" ? (
+              "אפשר לשנות או לבטל עד שעתיים לפני התור."
+            ) : (
+              <>
+                {LOCKED_TEXT}{" "}
+                {shopContact.href ? (
+                  <a href={shopContact.href} dir="ltr">
+                    {shopContact.text}
+                  </a>
+                ) : (
+                  <>הכתובת: {shopContact.text}.</>
+                )}
+              </>
+            )}
+          </p>
+        </>
+      )
+    }
+
+    {/* ---------- יומן (F5 / F10) ---------- */}
+    {
+      action === "view" && view.icsUrl && (
+        <section class="manage__calendar" aria-labelledby="cal-title">
+          <h2 id="cal-title" class="manage__h2">
+            {isCancelled ? "עדכון היומן" : "שמירה ביומן"}
+          </h2>
+          {done === "changed" && <p>אם שמרת את התור הקודם ביומן, מחק אותו.</p>}
+          {isCancelled && <p>אם שמרת את התור ביומן גוגל, מחק אותו.</p>}
+          <div class="actions">
+            {view.googleUrl && (
+              <a class="btn" href={view.googleUrl} target="_blank" rel="noopener noreferrer">
+                שמור ביומן גוגל<span class="visually-hidden"> (נפתח בחלון חדש)</span>
+              </a>
+            )}
+            <a class={view.googleUrl ? "btn btn--ghost" : "btn"} href={view.icsUrl} aria-describedby="ics-help">
+              {isCancelled ? "הורד קובץ ביטול ליומן" : "הורד קובץ יומן"} <bdi dir="ltr">(iPhone / Outlook)</bdi>
+            </a>
+          </div>
+          <p class="field__hint" id="ics-help">
+            לא נפתח? פתח את האתר בספארי או בכרום.
+          </p>
+        </section>
+      )
+    }
+
+    {
+      (isCancelled || state === "past") && action === "view" && (
+        <p>
+          <a class="btn" href="/book">
+            קבע תור חדש <span aria-hidden="true">←</span>
+          </a>
+        </p>
+      )
+    }
+
+    <p class="manage__more">
+      <a class="link-action" href="/my">
+        כל התורים שלי <span aria-hidden="true">←</span>
+      </a>
+    </p>
+  </div>
+</div>
+
+<style is:global>
+  .manage h1:focus {
+    outline: none;
+  }
+  .manage .booking__recap {
+    display: grid;
+    gap: var(--sp-3);
+    margin: 0 0 var(--sp-6);
+  }
+  .manage .booking__recap > div {
+    padding: var(--sp-4) var(--sp-5);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-field);
+  }
+  .manage .booking__recap dt {
+    font-size: var(--fs-label);
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    color: var(--muted);
+  }
+  .manage .booking__recap dd {
+    margin: 0;
+    font-weight: 600;
+  }
+  .manage__recap--off dd {
+    color: var(--muted);
+  }
+  .manage__actions {
+    margin-bottom: var(--sp-2);
+  }
+  .manage__confirm {
+    max-width: none;
+    padding: var(--sp-5);
+    margin-bottom: var(--sp-6);
+  }
+  .manage__confirm-text {
+    margin-top: 0;
+  }
+  .manage__change .field__hint {
+    margin: 0 0 var(--sp-4);
+  }
+  .manage__calendar {
+    margin-block: var(--sp-8) var(--sp-6);
+  }
+  .manage__h2 {
+    font-family: var(--font-body);
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin: 0 0 var(--sp-3);
+  }
+  .manage__more {
+    margin-top: var(--sp-8);
+  }
+  .manage .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-3);
+  }
+  @media (max-width: 47.99rem) {
+    .manage .actions .btn,
+    .manage .actions form {
+      width: 100%;
+    }
+    .manage .actions form .btn {
+      width: 100%;
+    }
+  }
+</style>

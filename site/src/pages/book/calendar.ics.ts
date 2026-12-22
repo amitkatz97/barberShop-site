@@ -1,12 +1,18 @@
 /**
- * F5: קובץ יומן (.ics) לתור – לאייפון ולאאוטלוק. GET /book/calendar.ics?code=<קוד אישי>.
- * אותה גישה כמו מסך האישור: רק עם הקוד, 20 ניסיונות כושלים בדקה ל-IP, תור מבוטל/שעבר → 404.
+ * F5 + F10: קובץ יומן (.ics) לתור – לאייפון ולאאוטלוק.
+ * GET /book/calendar.ics?code=<קוד אישי>  – גישה עם הקישור האישי (20 ניסיונות כושלים בדקה ל-IP).
+ * GET /book/calendar.ics?id=<מזהה>        – ממכשיר מזוהה (עוגייה), רק לתור שמקושר אליו.
+ * תור פעיל שעוד לא נגמר → אירוע רגיל. תור שבוטל ושעתו עוד לא הגיעה → אותו UID, SEQUENCE גבוה יותר,
+ * STATUS:CANCELLED ("הורד קובץ ביטול ליומן", F10). אחרת → 404.
  * הכתובת הבסיסית של הקישור האישי נלקחת מהבקשה (staging ואחר כך הדומיין האמיתי), לא קבועה בקוד.
  */
 import type { APIRoute } from "astro";
-import { lookupActiveAppointment } from "../../lib/confirmation";
-import { buildIcs, icsFilename } from "../../lib/calendar";
-import { hashManageCode, manageUrl, sha256Hex } from "../../lib/manage-code";
+import { getDb } from "../../lib/db";
+import { bookingEnv } from "../../lib/booking-runtime";
+import { clientIp } from "../../lib/admin/auth";
+import { buildIcs, icsFilename, icsUid } from "../../lib/calendar";
+import { DEVICE_COOKIE, findByManageCode, ipBucket, isWellFormedDeviceToken, manageUrl, readCookie } from "../../lib/manage-code";
+import { deviceOwns, getAppointment, type ManageAppt } from "../../lib/manage";
 import { localDateOf } from "../../lib/time";
 
 export const prerender = false;
@@ -25,30 +31,39 @@ function text(status: number, body: string, extra: Record<string, string> = {}):
 export const GET: APIRoute = async ({ request, url }) => {
   const now = new Date();
   const code = url.searchParams.get("code");
-  let lookup;
+  const idRaw = url.searchParams.get("id") ?? "";
+  let appt: ManageAppt | null = null;
   try {
-    lookup = await lookupActiveAppointment(request, code, now);
+    const db = getDb();
+    if (code !== null) {
+      const lookup = await findByManageCode(db, code, await ipBucket("manage-code", clientIp(request), bookingEnv().ipSecret), now);
+      if (lookup.kind === "rate_limited") {
+        return text(429, "יותר מדי ניסיונות. אפשר לנסות שוב בעוד דקה.", { "Retry-After": String(lookup.retryAfterSec) });
+      }
+      if (lookup.kind === "found") appt = await getAppointment(db, lookup.appointment.id);
+    } else if (/^\d{1,9}$/.test(idRaw)) {
+      const token = readCookie(request.headers.get("Cookie"), DEVICE_COOKIE);
+      if (isWellFormedDeviceToken(token) && (await deviceOwns(db, token, Number(idRaw), now))) appt = await getAppointment(db, Number(idRaw));
+    }
   } catch (err) {
     console.error("book/calendar.ics: lookup failed", (err as Error)?.message ?? "unknown error");
     return text(503, "שגיאה זמנית. אפשר לנסות שוב בעוד רגע.");
   }
-  if (lookup.kind === "rate_limited") {
-    return text(429, "יותר מדי ניסיונות. אפשר לנסות שוב בעוד דקה.", { "Retry-After": String(lookup.retryAfterSec) });
-  }
-  if (lookup.kind === "not_found" || !code) return text(404, "התור לא נמצא.");
 
-  const a = lookup.appointment;
-  const start = new Date(a.starts_at);
-  // UID יציב לתור (גם אחרי שינוי ב-F10), בלי הקוד ובלי פרטים אישיים: גיבוב של גיבוב הקוד
-  const uid = `${(await sha256Hex(`ics-uid:${await hashManageCode(code)}`)).slice(0, 32)}@${url.hostname}`;
+  const active = appt?.status === "booked" && appt.end.getTime() > now.getTime();
+  const cancelled = appt !== null && appt.status !== "booked" && appt.start.getTime() > now.getTime();
+  if (!appt || (!active && !cancelled)) return text(404, "התור לא נמצא.");
+
   const body = buildIcs({
-    uid,
+    uid: await icsUid(appt.manageCodeHash, url.hostname),
     stamp: now,
-    sequence: a.ics_sequence ?? 0,
-    serviceName: a.service_name,
-    start,
-    end: new Date(a.ends_at),
-    link: manageUrl(url.origin, code),
+    sequence: appt.icsSequence,
+    serviceName: appt.serviceName,
+    start: appt.start,
+    end: appt.end,
+    // ממכשיר מזוהה אין לנו את הקוד (במסד רק גיבוב) – הקישור הוא "התורים שלי"
+    link: code !== null ? manageUrl(url.origin, code) : `${url.origin}/my`,
+    cancelled,
   });
   return new Response(body, {
     status: 200,
@@ -56,7 +71,7 @@ export const GET: APIRoute = async ({ request, url }) => {
       ...BASE_HEADERS,
       "Content-Type": "text/calendar; charset=utf-8",
       // inline: ספארי באייפון מציג "הוסף ליומן" במקום לשמור קובץ ב-Files (QA, F5)
-      "Content-Disposition": `inline; filename="${icsFilename(localDateOf(start))}"`,
+      "Content-Disposition": `inline; filename="${icsFilename(localDateOf(appt.start))}"`,
     },
   });
 };
