@@ -2,6 +2,29 @@
 
 רשומות חדשות נכתבות למעלה.
 
+## 2026-12-22 | מצב: review (סבב 2) | דרישה: F1 + ‏/privacy | ענף: feature/F1-final (d3a190b; מול 887a5c6) | סביבה: build + ‏`astro preview` (workerd) מקומי, Chromium ‏360px
+| קריטריון | תוצאה | הערה |
+|---|---|---|
+| `npm test` / `npm run check` | עבר | 483/483; ‏check: 0 שגיאות |
+| נקודת כניסה מותאמת לא מאבדת כלום מנקודת הכניסה של המתאם | עבר | נקודת הכניסה של `@astrojs/cloudflare` היא בדיוק `export default { fetch: handle }`. ‏`src/worker.ts` מייצא את אותו `fetch` (ומעביר request, ‏env ו-ctx כמו שהם) ומוסיף `scheduled`. בבנייה (`bundle/entry.mjs`): ‏`{ fetch: server_default.fetch, scheduled }`. הקישורים ב-`worker.config.json` זהים (‏DB, ‏ASSETS, הסודות, ‏OTP_ENABLED). המתאם לא מוסיף קישורים של session/cache |
+| Cron ‏`17 1 * * *` | עבר | מופיע ב-`cloudflare.config.ts` וב-`worker.config.json` שנבנה |
+| `runDailyPurge` | עבר | ב-batch: ‏`verification_codes`, ‏`rate_limits` ו-`notification_outbox` בני יותר מ-24 שעות; ‏`device_appointments` ואז `devices` אחרי 30 יום; ‏`admin_sessions` שפג תוקפם. אותו פורמט זמן כמו בשמירה. ‏`appointments` לא נמחקים. נבדק ב-`purge.test.ts`. בלוג רק מספרים |
+| preview: ‏`/`, ‏`/book`, ‏`/book?service=2`, ‏`/my`, ‏`/admin/login`, ‏robots, ‏sitemap, ‏og.jpg, ‏404 | עבר | כולם 200 (ודף לא קיים 404). ‏`/admin` → ‏303 ל-login, עם `private, no-store` ו-`noindex` (ה-middleware עובד). ה-server island ‏`ServicesLive` → ‏200, ‏`no-store`, עם הסוגים מהמסד. קביעת תור → ‏303 ו-`/book/done` עובד |
+| ‏/privacy: התוספות | עבר | עוגייה גם אחרי קוד SMS נכון – נכון (F10b). יומני Cloudflare "כמה ימים", כולל כתובת ו-IP – תואם ל-`observability` |
+| `aria-describedby` לחיוג ולוואטסאפ | עבר | שני הכפתורים מפנים ל-`#phone-status` ‏("הטלפון יתעדכן בקרוב") |
+| הסרת `:global` ב-`/book/done` | עבר | הכלל נבנה כ-`.booking-done .cal-buttons__help{margin:0 0 var(--sp-6)}` ועדיין חל (‏margin-bottom ‏24px ב-360) |
+
+### כישלונות
+אין.
+
+### הערות (לא חוסמות)
+1. **"24 שעות" עלול להיות עד 48:** Cron פעם ביום אומר ששורה שנוצרה מיד אחרי 01:17 נמחקת בפועל רק בהרצה של יומיים אחר כך (אם אין פעילות באתר בינתיים). כדי לעמוד בדיוק ב-"24 שעות" אפשר להריץ כל שעה (`17 * * * *`): כמה DELETE מאונדקסים בשעה, בעלות זניחה.
+2. **הפעלה ידנית של ה-Cron:** ב-`astro preview` אין נקודת קצה להפעלה ידנית, ולכן `scheduled` נבדק בבדיקות האוטומטיות ובקוד שנבנה, לא בהרצה. אחרי פריסה ל-staging: לבדוק בלוח הבקרה של Cloudflare (Triggers → Cron) שההרצה הראשונה כותבת `cron purge (17 1 * * *): {…}`.
+3. **`/privacy` ו-`/accessibility`:** מחזירים 307 ל-`/privacy/` ול-`/accessibility/` (נכסים סטטיים). הקישורים בתחתית בלי `/` בסוף, ולכן יש הפניה מיותרת. זה לא שינוי של הסבב הזה.
+4. **מההערות של הסבב הקודם, עדיין פתוח:** ‏`/accessibility` placeholder; תקופת שמירה של התורים – החלטה של הבעלים.
+
+**סיכום:** מאושר
+
 ## 2026-12-22 | מצב: review | דרישה: F1 (דף בית סופי) + ‏/privacy (טיוטה) + SEO | ענף: feature/F1-final (39c07db; בסיס adabef9) | סביבה: build מקומי (עם ובלי PUBLIC_SITE_URL) + dev מקומי (workerd), Chromium ‏360/390/414/768/1280px
 | קריטריון | תוצאה | הערה |
 |---|---|---|
