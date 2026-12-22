@@ -113,7 +113,10 @@ export function normalizeOtpInput(raw: string | null | undefined): string | null
 
 export interface OtpDeps {
   db: D1Database;
+  /** HMAC של קודים ומספרים: HASH_SECRET, ובהיעדרו ADMIN_SESSION_SECRET */
   secret: string;
+  /** גיבוב IP בהגבלות – אותו סוד כמו בשאר האתר (ADMIN_SESSION_SECRET). ברירת מחדל: secret */
+  ipSecret?: string;
   now: Date;
   ip: string;
 }
@@ -143,8 +146,8 @@ export async function requestCode(deps: OtpDeps, phoneRaw: string): Promise<Requ
   const phone = p.e164;
 
   const [ipHour, ipDay] = await Promise.all([
-    hitRateLimit(db, await ipBucket("otp-send-h", ip, secret), OTP_IP_HOUR, now),
-    hitRateLimit(db, await ipBucket("otp-send-d", ip, secret), OTP_IP_DAY, now),
+    hitRateLimit(db, await ipBucket("otp-send-h", ip, deps.ipSecret ?? secret), OTP_IP_HOUR, now),
+    hitRateLimit(db, await ipBucket("otp-send-d", ip, deps.ipSecret ?? secret), OTP_IP_DAY, now),
   ]);
   const capRow = await db
     .prepare("SELECT count FROM rate_limits WHERE bucket = ?1 AND window_start = ?2")
@@ -299,48 +302,82 @@ export type VerifyResult =
 
 export async function verifyCode(deps: OtpDeps, phoneRaw: string, codeRaw: string): Promise<VerifyResult> {
   const { db, secret, now, ip } = deps;
-  const bucket = await ipBucket("otp-verify", ip, secret);
+  const bucket = await ipBucket("otp-verify", ip, deps.ipSecret ?? secret);
   const start = toIsoUtc(windowStart(now, OTP_VERIFY_IP.windowSec));
-  const blockedRow = await db
-    .prepare("SELECT count FROM rate_limits WHERE bucket = ?1 AND window_start = ?2")
-    .bind(bucket, start)
-    .first<{ count: number }>();
-  if ((blockedRow?.count ?? 0) >= OTP_VERIFY_IP.limit) {
-    const retry = Math.max(1, Math.ceil((Date.parse(start) + OTP_VERIFY_IP.windowSec * 1000 - now.getTime()) / 1000));
-    return { kind: "blocked", retryAfterSec: retry };
-  }
   const p = normalizeIsraeliMobile(phoneRaw);
   if (!p.ok) return { kind: "invalid_phone" };
   const code = normalizeOtpInput(codeRaw);
   if (!code) return { kind: "bad_format" };
 
+  // חסימת 20 שגויים ל-IP בשעה – אטומית: "שומרים" מקום במונה לפני הבדיקה (רק אם עוד לא הגיע ל-20),
+  // ומשחררים אותו אם הקוד לא היה ניחוש שגוי. כך גם פרץ מקבילי לא עובר את ה-20.
+  const slot = await db
+    .prepare(
+      `INSERT INTO rate_limits (bucket, window_start, count) VALUES (?1, ?2, 1)
+       ON CONFLICT (bucket, window_start) DO UPDATE SET count = count + 1 WHERE count < ?3
+       RETURNING count`,
+    )
+    .bind(bucket, start, OTP_VERIFY_IP.limit)
+    .first<{ count: number }>();
+  if (!slot) {
+    const retry = Math.max(1, Math.ceil((Date.parse(start) + OTP_VERIFY_IP.windowSec * 1000 - now.getTime()) / 1000));
+    return { kind: "blocked", retryAfterSec: retry };
+  }
+  const release = () =>
+    db.prepare("UPDATE rate_limits SET count = count - 1 WHERE bucket = ?1 AND window_start = ?2 AND count > 0").bind(bucket, start).run();
+
   const pKey = await phoneKey(secret, p.e164);
   const nowIso = toIsoUtc(now);
-  const fail = () => hitRateLimit(db, bucket, OTP_VERIFY_IP, now);
+  const expected = await otpHash(secret, pKey, code);
 
-  // "שומרים" ניסיון לפני ההשוואה: רק 5 ניסיונות לקוד, גם בבקשות מקבילות. הניסיון ה-6 נדחה גם עם קוד נכון.
+  // כל הקודים של המספר מ-24 השעות האחרונות (לכל היותר 5). משווים מול כולם, בזמן קבוע ובלי לצאת מוקדם.
+  const rows = ((
+    await db
+      .prepare(
+        "SELECT id, code_hash, attempts, expires_at, used_at, revoked_at FROM verification_codes WHERE phone = ?1 AND created_at > ?2 ORDER BY id DESC",
+      )
+      .bind(pKey, toIsoUtc(new Date(now.getTime() - 86400_000)))
+      .all<{ id: number; code_hash: string; attempts: number; expires_at: string; used_at: string | null; revoked_at: string | null }>()
+  ).results ?? []);
+  const current = rows[0];
+  const active =
+    current && !current.used_at && !current.revoked_at && Date.parse(current.expires_at) > now.getTime() && current.attempts < OTP_MAX_ATTEMPTS;
+  let matchCurrent = false;
+  let matchOld = false;
+  for (const r of rows) {
+    const eq = sameHex(r.code_hash, expected);
+    if (r === current && active) matchCurrent = matchCurrent || eq;
+    else matchOld = matchOld || eq;
+  }
+
+  // קוד ישן (לפני "שלח שוב"), משומש או שפג תוקפו: "הקוד לא בתוקף" – בלי לשרוף ניסיון של הקוד החדש
+  if (matchOld && !matchCurrent) {
+    await release();
+    return { kind: "expired" };
+  }
+  if (!current || !active) return { kind: "expired" };
+
+  // "שומרים" ניסיון אטומית לפני ההכרעה: רק 5 ניסיונות לקוד, גם בבקשות מקבילות. הניסיון ה-6 נדחה גם עם קוד נכון.
   const row = await db
     .prepare(
       `UPDATE verification_codes SET attempts = attempts + 1
-       WHERE id = (SELECT id FROM verification_codes WHERE phone = ?1 ORDER BY id DESC LIMIT 1)
-         AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?2 AND attempts < ?3
-       RETURNING id, attempts, code_hash`,
+       WHERE id = ?1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?2 AND attempts < ?3
+       RETURNING attempts`,
     )
-    .bind(pKey, nowIso, OTP_MAX_ATTEMPTS)
-    .first<{ id: number; attempts: number; code_hash: string }>();
-  const expected = await otpHash(secret, pKey, code);
+    .bind(current.id, nowIso, OTP_MAX_ATTEMPTS)
+    .first<{ attempts: number }>();
   if (!row) {
-    await fail();
+    if (matchCurrent) await release();
     return { kind: "expired" };
   }
-  if (!sameHex(row.code_hash, expected)) {
-    await fail();
+  if (!matchCurrent) {
     const remaining = OTP_MAX_ATTEMPTS - row.attempts;
     return remaining > 0 ? { kind: "wrong", remaining } : { kind: "expired" };
   }
+  await release();
   const used = await db
     .prepare("UPDATE verification_codes SET used_at = ?2 WHERE id = ?1 AND used_at IS NULL AND revoked_at IS NULL RETURNING id")
-    .bind(row.id, nowIso)
+    .bind(current.id, nowIso)
     .first<{ id: number }>();
   if (!used) return { kind: "expired" };
 

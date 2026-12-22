@@ -9,7 +9,7 @@ import { createTestD1 } from "./helpers/d1";
 import { toIsoUtc, zonedToUtc } from "../src/lib/time";
 import { DEVICE_COOKIE } from "../src/lib/manage-code";
 
-const holder = vi.hoisted(() => ({ db: null as unknown, otp: "true" as string | undefined }));
+const holder = vi.hoisted(() => ({ db: null as unknown, otp: "true" as string | undefined, hash: undefined as string | undefined }));
 vi.mock("cloudflare:workers", () => ({
   env: {
     get DB() {
@@ -17,6 +17,9 @@ vi.mock("cloudflare:workers", () => ({
     },
     get OTP_ENABLED() {
       return holder.otp;
+    },
+    get HASH_SECRET() {
+      return holder.hash;
     },
     NOTIFY_MODE: "mock",
     ADMIN_SESSION_SECRET: "test-secret-test-secret-test-secret-123",
@@ -39,6 +42,7 @@ beforeEach(() => {
   const t = createTestD1();
   holder.db = t.d1;
   holder.otp = "true";
+  holder.hash = undefined;
   raw = t.raw;
   logs = [];
   for (const m of ["log", "warn", "error", "info"] as const)
@@ -157,6 +161,36 @@ describe("טופס הטלפון והקוד", () => {
     expect(list.main).toContain("ילד");
     expect(list.main).not.toContain("זר");
     expect(list.main).toContain("?action=cancel");
+  });
+
+  it("פוקוס אחד בלבד: במסך הקוד – שדה הקוד; בשגיאת הגבלה – ההודעה; בטופס הטלפון – הכותרת", async () => {
+    const count = (html: string) => (html.match(/\sautofocus[\s>=]/g) ?? []).length;
+    const phone = await my();
+    expect(count(phone.main)).toBe(1);
+    expect(phone.main).toMatch(/<h1 tabindex="-1" autofocus/);
+    const code = await send(WITH);
+    expect(count(code.main)).toBe(1);
+    expect(code.main).toMatch(/<input[^>]*id="otp-code"[^>]*autofocus/);
+    const limited = await send(WITH);
+    expect(count(limited.main)).toBe(1);
+    expect(limited.main).toMatch(/<p class="msg__title" tabindex="-1" autofocus/);
+    const wrong = await verify(WITH, "000000");
+    expect(count(wrong.main)).toBe(1);
+    expect(wrong.main).toMatch(/<input[^>]*id="otp-code"[^>]*autofocus/);
+  });
+
+  it("HASH_SECRET: כשמוגדר – הקודים מגובבים איתו (ולא עם סוד האדמין); בלעדיו – נפילה לסוד האדמין, והכל עובד", async () => {
+    appt(WITH, "2026-12-23", 600);
+    await send(WITH);
+    const withoutHash = (raw.prepare("SELECT phone FROM verification_codes").get() as { phone: string }).phone;
+    raw.prepare("DELETE FROM verification_codes").run();
+    raw.prepare("DELETE FROM rate_limits").run();
+    holder.hash = "another-secret-another-secret-123456";
+    await send(WITH);
+    const withHash = (raw.prepare("SELECT phone FROM verification_codes").get() as { phone: string }).phone;
+    expect(withHash).not.toBe(withoutHash);
+    await vi.waitFor(() => expect(sms()).toHaveLength(2));
+    expect((await verify(WITH, await lastCode())).res.status).toBe(303);
   });
 
   it("קוד שגוי: 'הקוד שגוי. נשארו 4 ניסיונות' בשדה; קוד משומש: 'הקוד לא בתוקף. בקש קוד חדש'", async () => {

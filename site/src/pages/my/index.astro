@@ -81,7 +81,8 @@ if (Astro.request.method === "POST") {
     }
   } else if ((intent === "send" || intent === "verify") && benv.otpEnabled && benv.DB) {
     const db = benv.DB;
-    const deps = { db, secret: benv.otpSecret!, now, ip: clientIp(Astro.request) };
+    // קודים ומספרים: HASH_SECRET (או ADMIN_SESSION_SECRET). כתובות IP: כמו בשאר האתר
+    const deps = { db, secret: benv.otpSecret!, ipSecret: benv.ipSecret, now, ip: clientIp(Astro.request) };
     try {
       if (intent === "send") {
         const r = await requestCode(deps, field("phone"));
@@ -158,6 +159,8 @@ if (!failed && isWellFormedDeviceToken(token)) {
 }
 const hidden = Astro.url.searchParams.has("hidden");
 const verified = Astro.url.searchParams.has("verified") && Boolean(view?.known);
+// פוקוס אחד בלבד: במסך הקוד – שדה הקוד (או הודעת השגיאה), בשגיאת טלפון – שדה הטלפון; אחרת – הכותרת
+const otpTakesFocus = !failed && !view?.known && benv.otpEnabled && (otp.step === "code" || Boolean(otp.phoneError));
 const list = view?.known ? [...view.upcoming, ...view.cancelledByShop].sort((a, b) => a.start.getTime() - b.start.getTime()) : [];
 ---
 
@@ -184,7 +187,7 @@ const list = view?.known ? [...view.upcoming, ...view.cancelledByShop].sort((a, 
           </div>
         )
       }
-      <h1 tabindex="-1" autofocus={!(otp.phoneError || otp.codeError || otp.error)}>
+      <h1 tabindex="-1" autofocus={!otpTakesFocus}>
         התורים שלי
       </h1>
 

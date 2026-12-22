@@ -193,7 +193,7 @@ describe("אימות", () => {
     appt(WITH, "2026-12-24", 600);
     const first = await sendFor(WITH);
     const second = await sendFor(WITH, at(61));
-    expect(await verifyCode(deps(at(70)), WITH, first.job!.code)).toMatchObject({ kind: first.job!.code === second.job!.code ? "ok" : "wrong" });
+    expect(await verifyCode(deps(at(70)), WITH, first.job!.code)).toMatchObject({ kind: first.job!.code === second.job!.code ? "ok" : "expired" });
     expect((await verifyCode(deps(at(71)), WITH, second.job!.code)).kind).toBe(first.job!.code === second.job!.code ? "expired" : "ok");
   });
 
@@ -231,6 +231,50 @@ describe("אימות", () => {
     const r = await verifyCode(deps(at(40), "192.0.2.9"), WITH, job!.code);
     expect(r.kind).toBe("blocked");
     expect((await verifyCode(deps(at(41), "192.0.2.10"), WITH, job!.code)).kind).toBe("ok");
+  });
+
+  it("קוד ישן אחרי 'שלח שוב': 'לא בתוקף', בלי לשרוף ניסיון של הקוד החדש ובלי לספור ל-IP", async () => {
+    appt(WITH, "2026-12-24", 600);
+    const first = await sendFor(WITH);
+    let second = await sendFor(WITH, at(61));
+    for (let t = 122; second.job!.code === first.job!.code; t += 61) second = await sendFor(WITH, at(t)); // צירוף מקרים נדיר
+    const old = first.job!.code;
+    for (let i = 0; i < 3; i++) expect(await verifyCode(deps(at(70 + i)), WITH, old)).toEqual({ kind: "expired" });
+    expect(codes().at(-1)!.attempts).toBe(0);
+    expect(raw.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM rate_limits WHERE bucket LIKE 'otp-verify%'").get()).toEqual({ n: 0 });
+    // הקוד החדש עדיין עם 5 ניסיונות
+    const wrong = ["000000", "111111"].find((c) => c !== second.job!.code && c !== old)!;
+    expect(await verifyCode(deps(at(80)), WITH, wrong)).toEqual({ kind: "wrong", remaining: 4 });
+    expect((await verifyCode(deps(at(81)), WITH, second.job!.code)).kind).toBe("ok");
+  });
+
+  it("קוד משומש, גם אחרי שנשלח קוד חדש: 'לא בתוקף' בלי לשרוף ניסיון", async () => {
+    appt(WITH, "2026-12-24", 600);
+    const first = await sendFor(WITH);
+    expect((await verifyCode(deps(at(5)), WITH, first.job!.code)).kind).toBe("ok");
+    const second = await sendFor(WITH, at(61));
+    if (second.job!.code !== first.job!.code) {
+      expect(await verifyCode(deps(at(70)), WITH, first.job!.code)).toEqual({ kind: "expired" });
+      expect(codes().at(-1)!.attempts).toBe(0);
+    }
+  });
+
+  it("חסימת IP אטומית: 40 ניחושים שגויים במקביל מאותה כתובת → בדיוק 20 נספרים, השאר חסומים", async () => {
+    for (let i = 0; i < 40; i++) await requestCode(deps(at(i), `10.0.${i}.1`), `+9725040000${String(i).padStart(2, "0")}`);
+    const results = await Promise.all(
+      Array.from({ length: 40 }, (_, i) => verifyCode(deps(at(100), "192.0.2.99"), `+9725040000${String(i).padStart(2, "0")}`, "123456")),
+    );
+    const blocked = results.filter((r) => r.kind === "blocked").length;
+    expect(blocked).toBe(20);
+    const attempts = (raw.prepare("SELECT SUM(attempts) AS n FROM verification_codes").get() as { n: number }).n;
+    expect(attempts).toBe(20);
+  });
+
+  it("קוד נכון לא נספר בחסימת ה-IP", async () => {
+    appt(WITH, "2026-12-24", 600);
+    const { job } = await sendFor(WITH);
+    expect((await verifyCode(deps(at(5)), WITH, job!.code)).kind).toBe("ok");
+    expect(raw.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM rate_limits WHERE bucket LIKE 'otp-verify%'").get()).toEqual({ n: 0 });
   });
 
   it("קוד לא בפורמט – לא צורך ניסיון", async () => {
