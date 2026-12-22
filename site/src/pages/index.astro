@@ -127,7 +127,7 @@ const schema = {
           <div>
             <dt>טלפון</dt>
             <dd>
-              {contact.hasPhone ? <a href={contact.tel!} class="ltr">{contact.display}</a> : contact.display}
+              {contact.hasPhone ? <a href={contact.tel!} class="ltr">{contact.display}</a> : <span id="phone-status">{contact.display}</span>}
               <span class="visit__contact">
                 {
                   contact.hasPhone ? (
@@ -139,8 +139,8 @@ const schema = {
                     </>
                   ) : (
                     <>
-                      <button class="btn btn--ghost btn--sm" type="button" disabled>חיוג</button>
-                      <button class="btn btn--ghost btn--sm" type="button" disabled>וואטסאפ</button>
+                      <button class="btn btn--ghost btn--sm" type="button" disabled aria-describedby="phone-status">חיוג</button>
+                      <button class="btn btn--ghost btn--sm" type="button" disabled aria-describedby="phone-status">וואטסאפ</button>
                     </>
                   )
                 }

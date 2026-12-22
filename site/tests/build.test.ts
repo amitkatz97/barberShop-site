@@ -50,6 +50,9 @@ describe("דף הבית נבנה", () => {
     expect(html).not.toContain("tel:");
     expect(html).not.toContain("wa.me");
     expect(html.match(/<button[^>]*disabled[^>]*>(חיוג|וואטסאפ)</g)?.length).toBe(2);
+    // הכפתורים המושבתים מקושרים להסבר "הטלפון יתעדכן בקרוב"
+    expect(html.match(/<button[^>]*disabled[^>]*aria-describedby="phone-status"[^>]*>(חיוג|וואטסאפ)</g)?.length).toBe(2);
+    expect(html).toMatch(/<span id="phone-status"[^>]*>הטלפון יתעדכן בקרוב<\/span>/);
   });
 
   it("כל התמונות קיימות כקבצים (אין תמונה שבורה)", () => {
@@ -216,5 +219,23 @@ describe("מערכת העיצוב (docs/design.md)", () => {
 
   it("קישור דילוג לתוכן", () => {
     expect(html).toMatch(/<a class="skip-link" href="#main">דלג לתוכן<\/a>/);
+  });
+});
+
+describe("מדיניות פרטיות ותחזוקה", () => {
+  const privacy = readFileSync(join(clientDir, "privacy", "index.html"), "utf-8");
+  it("/privacy: העוגייה נוצרת גם אחרי קוד SMS נכון; יומני התפעול של Cloudflare", () => {
+    expect(privacy).toContain("מזינים נכון את הקוד שנשלח ב-SMS");
+    expect(privacy).toContain("יומני תפעול של Cloudflare");
+    expect(privacy).toMatch(/כתובת ה-IP/);
+  });
+
+  it("ה-Worker שנבנה כולל Cron יומי ו-handler של scheduled לצד fetch", () => {
+    const workerDir = join(clientDir, "..");
+    const cfg = JSON.parse(readFileSync(join(workerDir, "worker.config.json"), "utf-8"));
+    expect(cfg.triggers).toEqual([{ type: "scheduled", schedule: "17 1 * * *" }]);
+    const entry = readFileSync(join(workerDir, "bundle", "entry.mjs"), "utf-8");
+    expect(entry).toMatch(/scheduled\(controller, env, ctx\)/);
+    expect(entry).toContain("runDailyPurge");
   });
 });
