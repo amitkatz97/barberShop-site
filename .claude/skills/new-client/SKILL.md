@@ -39,4 +39,11 @@ description: מקים את מבנה הקבצים של לקוח חדש בריפו
 `scripts/sync-to-client.sh <נתיב הריפו של הלקוח>`. הסקריפט מוריד את הקידומת `agency:` מהשמות.
 אל תגדיר את הפלאגין ב-`.claude/settings.json`: סשן ענן לא מתקין אותו.
 
+**`.mcp.json`** – שרת MarkItDown, כדי שהסוכנים יוכלו לקרוא קבצי PDF, Word, Excel ו-PowerPoint:
+```json
+{ "mcpServers": { "markitdown": { "command": "uvx", "args": ["markitdown-mcp"] } } }
+```
+וב-`.claude/settings.json` מוסיפים `"enabledMcpjsonServers": ["markitdown"]`, כדי שהשרת ייטען בלי לשאול.
+השרת נטען רק בסשן חדש. אם השם `markitdown` משתנה, צריך לעדכן גם את `tools` בכל הסוכנים.
+
 3. בצע commit בשם "הקמת פרויקט", ועדכן את הבעלים שהשלב הבא הוא אפיון.
